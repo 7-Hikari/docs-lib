@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Hasil Konversi</title>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 800px; margin: 40px auto; padding: 0 20px; }
+        h1, h2, h3 { color: #111; }
+        code { background: #f4f4f4; padding: 2px 5px; border-radius: 3px; font-family: monospace; }
+        pre code { display: block; padding: 10px; background: #f4f4f4; overflow-x: auto; }
+        blockquote { border-left: 4px solid #ccc; margin: 0; padding-left: 15px; color: #666; }
+    </style>
+</head>
+<body>
+    <div><p>Oh, paham! Kalau tujuannya cuma buat <em>testing</em> atau eksperimen sebentar di Docker lalu nanti aplikasinya bakal dijalankan langsung di Windows secara native (tanpa Docker), berarti kita tidak perlu pakai image Linux yang rumit (seperti Alpine).</p>
+<p>Kita bisa pakai image resmi <strong>Node.js versi Windows</strong> di dalam Dockerfile, atau kalau mau lebih praktis dan ringan di Docker, cukup pakai Node.js versi standar berbasis Debian/Alpine tapi disesuaikan untuk kebutuhan testing lokal.</p>
+<p>Berikut adalah isi <code>Dockerfile</code> yang pas dan paling sederhana untuk kebutuhan uji coba kamu sebelum nanti dipindah total ke Windows:</p>
+<h3>1. <code>Dockerfile</code> untuk Uji Coba Lokal</h3>
+<pre><code class="language-dockerfile"># Menggunakan image resmi Node.js (versi LTS yang stabil)
+FROM node:24
+
+# Tentukan direktori kerja di dalam kontainer
+WORKDIR /app
+
+# Salin package.json (jika ada) atau langsung salin semua file project
+COPY . .
+
+# Install dependencies (kalau pakai modul bawaan Node.js murni seperti fs/http, bagian ini bisa dilepas)
+# RUN npm install
+
+# Buka port yang digunakan aplikasi
+EXPOSE 3000
+
+# Perintah untuk menjalankan aplikasi
+CMD [&quot;node&quot;, &quot;app.js&quot;]
+</code></pre>
+<hr>
+<h3>2. Tips Singkat Nanti Saat Dipindah ke Windows</h3>
+<p>Nanti kalau kamu sudah selesai uji coba di Docker dan mau memindahkannya langsung ke Windows (tanpa Docker):</p>
+<ol>
+<li>Pastikan di komputer Windows kamu sudah terinstal <strong>Node.js</strong> (sesuaikan versinya, misalnya v24 seperti yang tertera di terminalmu sebelumnya).</li>
+<li>Cukup letakkan folder project yang berisi <code>app.js</code> dan <code>index.html</code> di direktori Windows mana pun.</li>
+<li>Buka Command Prompt (CMD) atau PowerShell di folder tersebut, lalu jalankan:</li>
+</ol>
+<pre><code class="language-cmd">node app.js
+</code></pre>
+<ol start="4">
+<li>Aplikasi akan langsung berjalan di <code>http://localhost:3000</code> dengan perilaku yang 100% sama persis, foldernya (<code>outputs/</code>) juga akan otomatis terbuat rapi di direktori Windows kamu tanpa butuh kontainer lagi!</li>
+</ol>
+</div>
+</body>
+</html>

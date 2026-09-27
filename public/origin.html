@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Origin - Editor</title>
+    <!-- Muat library secara offline/lokal -->
+    <script src="lib/marked.min.js"></script>
+    <script src="/lib/turndown.js"></script>
+    <script src="/lib/turndown-plugin-gfm.js"></script>
+    <script src="/regex.js"></script>
+    <style>
+        body { font-family: sans-serif; padding: 20px; color: #333; max-width: 900px; margin: 0 auto; }
+        input, textarea { width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #ced4da; border-radius: 4px; box-sizing: border-box; }
+        textarea { height: 180px; font-family: monospace; }
+        button { padding: 10px 20px; background: #198754; color: white; border: none; cursor: pointer; border-radius: 4px; font-size: 14px; }
+        button:hover { background: #157347; }
+        .preview { border: 1px solid #dee2e6; padding: 15px; background: #fdfdfd; border-radius: 4px; margin-top: 15px; height:220px; overflow-y: auto; word-break: break-word;}
+        .success { color: #198754; margin-top: 10px; display: none; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h2>Konverter & Pembuat Dokumen Baru</h2>
+    <p>Tempel respons AI di sini atau edit dokumen yang sudah ada:</p>
+
+    <label>Judul File:</label>
+    <input id="judul" placeholder="Contoh: Panduan_Docker_Lengkap">
+
+    <label>Konten Markdown:</label>
+    <textarea id="inputText" placeholder="Paste teks Markdown dari AI..."></textarea>
+
+    <button id="saveBtn">Simpan ke Arsip</button>
+    <div id="status" class="success">Berhasil disimpan ke arsip lokal!</div>
+
+    <h3>Pratinjau Instan:</h3>
+    <div id="previewArea" class="preview">Hasil render akan muncul di sini...</div>
+
+    <script>
+        const inputElem = document.getElementById('inputText');
+        const previewElem = document.getElementById('previewArea');
+        const judulInput = document.getElementById('judul');
+        const saveBtn = document.getElementById('saveBtn');
+        const statusElem = document.getElementById('status');
+
+        let isEditMode = false;
+        let originalFileName = '';
+
+        // Inisialisasi Turndown Service
+        const turndownService = new TurndownService();
+
+        // Cek apakah halaman dibuka untuk mode Edit dari Library
+        window.addEventListener('DOMContentLoaded', () => {
+            if (localStorage.getItem('editMode') === 'true') {
+                isEditMode = true;
+                originalFileName = localStorage.getItem('editFileName');
+                let rawHtmlContent = localStorage.getItem('editContent');
+
+                judulInput.value = originalFileName.replace('.html', '').replace(/_/g, ' ');
+                judulInput.disabled = false; // Nama file dikunci saat mode edit
+
+                // Ekstraksi isi di dalam tag <div> utama file HTML
+                const match = rawHtmlContent.match(/<body>\s*<div>([\s\S]*?)<\/div>\s*<\/body>/i);
+                const htmlBody = match ? match[1] : rawHtmlContent;
+
+                var turndownService = new TurndownService();
+                var gfm = turndownPluginGfm.gfm;
+                turndownService.use(gfm);
+
+                // UBAH HTML KEMBALI MENJADI MARKDOWN menggunakan Turndown!
+                const markdownContent = turndownService.turndown(htmlBody);
+                inputElem.value = markdownContent;
+
+                // Tampilkan pratinjaunya
+                previewElem.innerHTML = marked.parse(markdownContent);
+
+                // Ubah gaya tombol jadi mode Edit (Kuning)
+                saveBtn.textContent = 'Perbarui Arsip (Update)';
+                saveBtn.style.background = '#ffc107';
+                saveBtn.style.color = '#000';
+
+                // Bersihkan localStorage
+                localStorage.removeItem('editMode');
+                localStorage.removeItem('editFileName');
+                localStorage.removeItem('editContent');
+            }
+        });
+
+        // Update pratinjau secara real-time saat mengetik
+        inputElem.addEventListener('input', () => {
+            let rawText = inputElem.value;
+            rawText = parseLatexSymbols(rawText);
+
+            previewElem.innerHTML = marked.parse(rawText);
+        });
+
+        inputElem.addEventListener('scroll', () => {
+            const scrollPercentage = inputElem.scrollTop / (inputElem.scrollHeight - inputElem.clientHeight);
+            previewElem.scrollTop = scrollPercentage * (previewElem.scrollHeight - previewElem.clientHeight);
+        });
+
+        // Tombol Simpan / Perbarui
+        saveBtn.addEventListener('click', async () => {
+            const rawText = inputElem.value;
+            const judulVal = judulInput.value;
+
+            if (!rawText.trim() || !judulVal.trim()) {
+                alert('Teks masih kosong!');
+                return;
+            }
+
+            parsedText = parseLatexSymbols(rawText);
+
+            const parsedHtml = marked.parse(parsedText);
+
+            try {
+                let endpoint = '/api/save';
+                let payload = { title: judulVal, content: parsedHtml };
+
+                if (isEditMode) {
+                    endpoint = '/api/update';
+                    payload = { oldFileName: originalFileName, newTitle: judulVal, content: parsedHtml };
+                }
+
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await res.json();
+
+                if (result.success) {
+                    statusElem.textContent = isEditMode ? 'Arsip berhasil diperbarui!' : 'Berhasil disimpan ke arsip lokal!';
+                    statusElem.style.display = 'block';
+                    setTimeout(() => status.style.display = 'none', 3000);
+
+                    if (!isEditMode) {
+                        inputElem.value = '';
+                        judulInput.value = '';
+                        previewElem.innerHTML = 'Hasil render akan muncul di sini...';
+                    } else {
+                        originalFileName = result.fileName;
+                    }
+                } else {
+                    alert('Gagal: ' + result.message);
+                }
+            } catch (e) {
+                alert('Terjadi kesalahan jaringan.');
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Local Markdown Vault</title>
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f8f9fa; display: flex; height: 100vh; overflow: hidden; }
+        .sidebar { width: 260px; background: #212529; color: #fff; display: flex; flex-direction: column; }
+        .sidebar-brand { padding: 20px; font-size: 18px; font-weight: bold; background: #1a1e21; border-bottom: 1px solid #373b3e; }
+        .sidebar-menu { list-style: none; padding: 0; margin: 0; flex: 1; }
+        .sidebar-menu li a { display: block; padding: 15px 20px; color: #adb5bd; text-decoration: none; transition: 0.2s; }
+        .sidebar-menu li a:hover, .sidebar-menu li a.active { background: #0d6efd; color: #fff; }
+
+        .sidebar-menu li.exit-item { margin-top: auto; border-top: 1px solid #373b3e; }
+        .sidebar-menu li.exit-item a { color: #ff6b6b; }
+        .sidebar-menu li.exit-item a:hover { background: #dc3545; color: #fff; }
+
+        .main-container { flex: 1; display: flex; flex-direction: column; height: 100vh; }
+        iframe { flex: 1; border: none; background: #fff; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="sidebar-brand">📁 Vault Manager</div>
+        <ul class="sidebar-menu">
+            <li><a href="#" id="menuOrigin" onclick="loadPage('/origin', this)" class="active">✍️ Origin (Create)</a></li>
+            <li><a href="#" id="menuLibrary" onclick="loadPage('/library', this)">📚 Library (Manage)</a></li>
+            <li class="exit-item"><a href="#" id="exit" onclick="exit()">Exit</a></li>
+        </ul>
+    </div>
+
+    <div class="main-container">
+        <iframe id="contentFrame" src="/origin"></iframe>
+    </div>
+
+    <script>
+        const iframe = document.getElementById('contentFrame');
+
+        function loadPage(url, element) {
+            document.querySelectorAll('.sidebar-menu a').forEach(a => a.classList.remove('active'));
+            element.classList.add('active');
+            iframe.src = url;
+        }
+
+        async function exit() {
+          if (!confirm(`Yakin mau keluar?`)) return;
+          const res = await fetch(`/exit`, { method: 'GET' });
+          alert('Koneksi berhasil diputus');
+        }
+    </script>
+</body>
+</html>

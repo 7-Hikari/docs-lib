@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Library - Arsip</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; color: #333; display: flex; gap: 20px; max-width: 1200px; margin: 0 auto; box-sizing: border-box; }
+        .list-panel { flex: 1; border-right: 1px solid #dee2e6; padding-right: 15px; max-height: 90vh; overflow-y: auto; }
+        .view-panel { flex: 2; display: flex; flex-direction: column; height: 90vh; }
+        ul { list-style: none; padding: 0; }
+        li { padding: 10px; margin-bottom: 8px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; }
+        li:hover { background: #e9ecef; }
+        button { padding: 5px 10px; border: none; border-radius: 3px; cursor: pointer; font-size: 12px; }
+        .btn-view { background: #0dcaf0; color: #000; }
+        .btn-del { background: #dc3545; color: #fff; }
+        iframe { flex: 1; border: 1px solid #dee2e6; border-radius: 4px; background: #fff; margin-top: 10px; }
+        .toolbar { display: flex; gap: 10px; margin-bottom: 10px; }
+        .btn-action { background: #0d6efd; color: #fff; padding: 8px 15px; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+    <div class="list-panel">
+        <h3>Daftar Arsip File</h3>
+        <button onclick="loadFiles()" style="margin-bottom: 10px; background: #6c757d; color: #fff;">🔄 Refresh List</button>
+        <ul id="fileList">
+            <li>Memuat data...</li>
+        </ul>
+    </div>
+
+    <div class="view-panel">
+        <div class="toolbar" id="toolbar" style="display:none;">
+            <span id="currentFileName" style="font-weight: bold; align-self: center;"></span>
+            <button class="btn-action" onclick="openFull()">Buka di Tab Baru</button>
+        </div>
+        <iframe id="fileViewer" src="about:blank"></iframe>
+    </div>
+
+    <script>
+        const fileListElem = document.getElementById('fileList');
+        const fileViewer = document.getElementById('fileViewer');
+        const toolbar = document.getElementById('toolbar');
+        const currentFileNameElem = document.getElementById('currentFileName');
+        let activeFile = '';
+
+        async function loadFiles() {
+            try {
+                const res = await fetch('/api/list');
+                const data = await res.json();
+                fileListElem.innerHTML = '';
+                if (data.success && data.files.length > 0) {
+                    data.files.forEach(file => {
+                        const li = document.createElement('li');
+                        li.innerHTML = `
+                            <span style="overflow:hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px;" title="${file.name}">${file.name}</span>
+                            <div>
+                                <button class="btn-view" onclick="viewFile('${file.name}')">Lihat</button>
+                                <button class="btn-edit" onclick="editFile('${file.name}')" style="background: #ffc107; color: #000;">Edit</button>
+                                <button class="btn-del" onclick="deleteFile('${file.name}')">Hapus</button>
+                            </div>
+                        `;
+                        fileListElem.appendChild(li);
+                    });
+                } else {
+                    fileListElem.innerHTML = '<li>Belum ada arsip tersimpan.</li>';
+                }
+            } catch (e) {
+                fileListElem.innerHTML = '<li>Gagal memuat daftar.</li>';
+            }
+        }
+
+        async function editFile(fileName) {
+                    try {
+                        const res = await fetch(`/api/read/${encodeURIComponent(fileName)}`);
+                        const data = await res.json();
+                        if (data.success) {
+                            // Simpan data ke localStorage agar bisa dibaca oleh origin.html
+                            localStorage.setItem('editMode', 'true');
+                            localStorage.setItem('editFileName', fileName);
+                            localStorage.setItem('editContent', data.content);
+
+                            // Pindahkan menu aktif di parent (layout.html) ke Origin dan alihkan iframe
+                            window.parent.loadPage('/origin', window.parent.document.getElementById('menuOrigin'));
+                        } else {
+                            alert('Gagal membaca isi file.');
+                        }
+                    } catch (e) {
+                        alert('Terjadi kesalahan jaringan.');
+                    }
+                }
+
+        function viewFile(fileName) {
+            activeFile = fileName;
+            currentFileNameElem.textContent = fileName;
+            toolbar.style.display = 'flex';
+            fileViewer.src = `/outputs/${encodeURIComponent(fileName)}`;
+        }
+
+        function openFull() {
+            if (activeFile) {
+                window.open(`/outputs/${encodeURIComponent(activeFile)}`, '_blank');
+            }
+        }
+
+        async function deleteFile(fileName) {
+            if (!confirm(`Yakin ingin menghapus ${fileName}?`)) return;
+            try {
+                const res = await fetch(`/api/delete/${encodeURIComponent(fileName)}`, { method: 'DELETE' });
+                const data = await res.json();
+                if (data.success) {
+                    if (activeFile === fileName) {
+                        fileViewer.src = 'about:blank';
+                        toolbar.style.display = 'none';
+                    }
+                    loadFiles();
+                } else {
+                    alert('Gagal menghapus file.');
+                }
+            } catch (e) {
+                alert('Terjadi kesalahan.');
+            }
+        }
+
+        loadFiles();
+    </script>
+</body>
+</html>

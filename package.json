@@ -1,0 +1,14 @@
+{
+  "name": "docs-library",
+  "version": "1.0.0",
+  "main": "app.js",
+  "bin": "app.js",
+  "pkg": {
+    "assets": [
+      "public/**/*"
+    ],
+    "targets": [
+      "node18-win-x64"
+    ]
+  }
+}
