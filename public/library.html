@@ -86,7 +86,7 @@
                 const data = await res.json();
                 if (data.success) {
                     localStorage.setItem('fileId', fileId);
-                    localStorage.setItem('metadata', data.metadata);
+                    localStorage.setItem('metadata', JSON.stringify(data.metadata));
                     localStorage.setItem('editContent', data.content);
 
                     window.parent.loadPage('/origin', window.parent.document.getElementById('menuOrigin'));
@@ -130,6 +130,9 @@
                     if (activeFile === fileName) {
                         fileViewer.srcdoc = '';
                         toolbar.style.display = 'none';
+                    }
+                    if (groupedFiles[currentCategory].length === 1) {
+                        currentCategory = '';
                     }
                     loadFiles();
                 } else {

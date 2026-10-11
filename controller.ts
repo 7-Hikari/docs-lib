@@ -184,7 +184,7 @@ export class FileController {
                     };
                     await this.db.add(newMetadata);
 
-                    console.log(`${this.getTime()} [CREATED] ID: ${id}, File: ${fileName} (Kategori: ${finalKategori})`);
+                    console.log(`${this.getTime()} [CREATED] ID: ${id}, File: ${fileName}`);
                     this.sendJson(res, 200, { success: true, id: id, fileName: fileName, kategori: finalKategori } as SaveApiResponse);
                 } catch (err) {
                     console.error(`${this.getTime()} Error saving file or metadata:`, err);
@@ -261,7 +261,7 @@ export class FileController {
                  if (!id || !newTitle || !content) {
                      this.sendJson(res, 400, {
                          success: false,
-                         message: "Data tidak lengkap",
+                         message: `Data tidak lengkap`,
                      } as ApiResponse);
                      return;
                  }
@@ -324,7 +324,7 @@ export class FileController {
                           throw new Error("Failed to update metadata in DB.");
                      }
 
-                     console.log(`${this.getTime()} [UPDATED] ID: ${id}, From: ${oldMetadata.fileName} (K: ${oldMetadata.kategori}) -> To: ${newFileName} (K: ${finalNewKategori})`);
+                     console.log(`${this.getTime()} [UPDATED] ID: ${id}, ${oldMetadata.fileName} -> ${newFileName}`);
                      this.sendJson(res, 200, { success: true, id: id, fileName: newFileName, kategori: finalNewKategori } as UpdateApiResponse);
                  } catch (err) {
                      console.error(`${this.getTime()} Error updating file or metadata for ID ${id}:`, err);
@@ -374,7 +374,7 @@ export class FileController {
                 // Hapus metadata dari database
                 await this.db.delete(id);
 
-                console.log(`${this.getTime()} [DELETED] ID: ${id}, File: ${metadata.fileName} (Kategori: ${metadata.kategori})`);
+                console.log(`${this.getTime()} [DELETED] ID: ${id}, File: ${metadata.fileName}`);
                 this.sendJson(res, 200, { success: true });
             } catch (err) {
                 console.error(`${this.getTime()} Error deleting file or metadata for ID ${id}:`, err);
@@ -482,5 +482,16 @@ export class FileController {
             return true;
         }
         return false;
+    }
+
+    static rewriteAuth(path:string, pass:string): void {
+        fs.writeFileSync(path, `administrator:${pass}`, 'utf-8');
+            process.exit(0);
+    }
+    static readAuth(path: string): Promise<string> {
+        if (!fs.existsSync(path)) {
+            fs.promises.writeFile(path, `administrator:admin`, 'utf-8');
+        }
+        return fs.promises.readFile(path, 'utf-8');
     }
 }

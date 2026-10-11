@@ -2,13 +2,13 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Local Markdown Vault (Pure CSS Toggle)</title>
+    <title>Local Markdown Vault</title>
     <style>
         body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f8f9fa; display: flex; height: 100vh; overflow: hidden; }
         #nav-toggle {display: none;}
         .sidebar {
             width: 260px;
-            background: #212529;
+            background: #1a2e22;
             color: #fff;
             display: flex;
             flex-direction: column;
@@ -29,8 +29,8 @@
             padding: 20px;
             font-size: 18px;
             font-weight: bold;
-            background: #1a1e21;
-            border-bottom: 1px solid #373b3e;
+            background: #111f17;
+            border-bottom: 1px solid #284433;
             overflow: hidden;
             white-space: nowrap;
         }
@@ -40,16 +40,16 @@
             display: flex;
             align-items: center;
             padding: 15px 20px;
-            color: #adb5bd;
+            color: #b5c9bd;
             text-decoration: none;
             transition: background 0.2s, color 0.2s;
             overflow: hidden;
             white-space: nowrap;
         }
         .sidebar-menu li a .menu-icon { margin-right: 10px; }
-        .sidebar-menu li a:hover, .sidebar-menu li a.active { background: #0d6efd; color: #fff; }
-        .sidebar-menu li.exit-item { margin-top: auto; border-top: 1px solid #373b3e; }
-        .sidebar-menu li.exit-item a { color: #ff6b6b; }
+        .sidebar-menu li a:hover, .sidebar-menu li a.active { background: #198754; color: #fff; } /* Berubah ke hijau */
+        .sidebar-menu li.exit-item { margin-top: auto; border-top: 1px solid #284433; }
+        .sidebar-menu li.exit-item a { color: #ffb3b3; }
         .sidebar-menu li.exit-item a:hover { background: #dc3545; color: #fff; }
 
         .main-container {
@@ -64,7 +64,7 @@
             position: absolute;
             top: 15px;
             right: -15px;
-            background: #0d6efd;
+            background: #198754;
             color: #fff;
             border: none;
             border-radius: 50%;
@@ -79,7 +79,7 @@
             z-index: 10;
         }
         .sidebar-toggle::before {content: "\25C0"; margin-right: 5px; margin-bottom: 2px; }
-        .sidebar-toggle:hover {background: #0b5ed7;}
+        .sidebar-toggle:hover {background: #157347;}
     </style>
 </head>
 <body>
@@ -121,9 +121,13 @@
             element.classList.add('active');
             iframe.src = url;
 
-            if (!navToggle.checked && url === '/library') {
-                navToggle.checked = true;
+            if (url !== '/origin') {
+                localStorage.clear();
             }
+
+            // if (!navToggle.checked && url === '/library') {
+            //     navToggle.checked = true;
+            // }
         }
 
         async function exit() {

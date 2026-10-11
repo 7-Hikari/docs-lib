@@ -7,6 +7,10 @@ import { FileController } from './controller';
 import { JsonDb } from './json-db';
 import type { ControllerDependencies } from './interfaces';
 
+const isPkg = typeof (process as any ).pkg !== 'undefined';
+const BASE_DIR = isPkg ? path.dirname(process.execPath) : process.cwd();
+const CONF = path.join(BASE_DIR, "config.conf")
+
 interface Config {
     host: string;
     port: number;
@@ -45,15 +49,23 @@ function parseArgs(arr: string[]): { config: Config; error: string[] } {
         if (arg.includes(":")) {
             const [ip, port] = arg.split(":");
             validateArg('h', ip);
-            validateArg('p', port)
+            validateArg('p', port);
             break;
         }
         if (arg === '-p' || arg === '--port') {
-            validateArg('p', arr[i + 1])
+            validateArg('p', arr[i + 1]);
             i++;
         } else if (arg === '-h' || arg === '--host') {
-            validateArg('h', arr[i + 1])
+            validateArg('h', arr[i + 1]);
             i++;
+        } else if (arg === '-a' || arg === '--auth') {
+            const value = arr[i + 1];
+            if (value && value.includes(':')) {
+                const x = value.split(':');
+                const pass = x[1]!;
+                FileController.rewriteAuth(CONF, pass);
+                break;
+            }
         }
     }
     return {config, error}
@@ -63,6 +75,7 @@ if (args[0] === 'help') {
     console.log('docs-library <url:port>\n');
     console.log('docs-library [<param arg>, ....]');
     console.log(`params :\n -h | --host\t : host tempat server berjalan (default : "127.0.0.1")\n -p | --port\t : port server berjalan (default : "3001")`);
+    console.log(`-a | --auth\t : ubah <username:password>`)
     process.exit(0);
 }
 const { config, error } = parseArgs(args)
@@ -72,12 +85,8 @@ if (error.length > 0) {
     }
 }
 
-const isPkg = typeof (process as any ).pkg !== 'undefined';
-
-const BASE_DIR = isPkg ? path.dirname(process.execPath) : process.cwd();
 const OUTPUT_DIR = path.join(BASE_DIR, "outputs");
 const METADATA_DB_PATH = path.join(BASE_DIR, "metadata.json");
-
 
 const PUBLIC_DIR = path.join(BASE_DIR, "public");
 
@@ -164,7 +173,46 @@ const controllerDependencies : ControllerDependencies = {
 
 const handlers = new FileController(controllerDependencies);
 
+function getClientIp(req: http.IncomingMessage): string {
+  let ip = req.socket.remoteAddress || '';
+  if (ip === '::1' || ip === '::ffff:127.0.0.1') {
+      return '127.0.0.1';
+  }
+  return ip.replace(/^::ffff:/, '');
+}
+
 const server = http.createServer(async (req, res) => {
+
+    const clientIp = getClientIp(req);
+    const isLocal = clientIp === '127.0.0.1';
+    if (!isLocal) {
+        const authHeader = req.headers['authorization'];
+
+        if (!authHeader || !authHeader.startsWith('Basic ')) {
+            res.writeHead(401, {
+                'WWW-Authenticate': 'Basic realm="Akses Terbatas Docs-Library"',
+                'Content-Type': 'text/plain'
+            });
+            res.end('Autentikasi diperlukan.');
+            return;
+        }
+
+        const base64Credentials = authHeader.split(' ')[1]!;
+        const credentials = Buffer.from(base64Credentials, 'base64').toString('utf8');
+        const [user, password] = credentials.split(':');
+
+        const [userApp, passApp] = (await FileController.readAuth(CONF)).split(':')
+
+        if (password !== passApp || user !== userApp) {
+            res.writeHead(401, {
+                'WWW-Authenticate': 'Basic realm="Akses Terbatas Docs-Library"',
+                'Content-Type': 'text/plain'
+            });
+            res.end('Password salah!');
+            return;
+        }
+    }
+
     // 1. Sajikan file-file statis dari folder public (layout.html, origin.html, library.html)
     if (handlers.handleStaticFiles(req, res)) {
         return;

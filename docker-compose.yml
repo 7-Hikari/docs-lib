@@ -7,7 +7,7 @@ services:
     user: "${UID:-1000}:${GID:-1000}"
     command: tail -f /dev/null
     ports:
-      - "3000:3000"
+      - "8000:3000"
     volumes:
       - .:/app
     restart: no

@@ -1,3 +1,4 @@
 *.exe
 outputs
 node_modules
+dist

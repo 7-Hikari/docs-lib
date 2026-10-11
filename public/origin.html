@@ -9,22 +9,91 @@
     <script src="/regex.js"></script>
     <link rel="stylesheet" href="/css/style.css">
     <style>
-        body { font-family: sans-serif; padding: 20px; color: #333; }
-        .container {
-            display: flex;
-            gap: 20px;
-            align-items: flex-start;
+    body {
+            font-family: sans-serif;
+            padding: 20px;
+            color: #333;
+            background-color: #f4f6f8;
         }
-        .left-pane {flex: 1;}
-        .right-pane {flex: 2;}
-        input, textarea { width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #ced4da; border-radius: 4px; box-sizing: border-box; }
-        textarea { height: 280px; font-family: monospace; resize: vertical; }
-        button { padding: 10px 20px; background: #198754; color: white; border: none; cursor: pointer; border-radius: 4px; font-size: 14px; }
+        .container {display: flex;gap: 20px;align-items: flex-start;}
+        .left-pane {
+            width: 400px;
+            flex: 1;
+            background: #ffffff;
+            padding: 17px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+        .right-pane {
+            width: 700px;
+            flex: 2;
+            background: #ffffff;
+            padding: 7px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            font-size: 13px;
+            color: #495057;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid #ced4da;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 14px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        input:focus, textarea:focus {
+            outline: none; border-color: #198754;
+            box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.15);}
+        textarea {
+            height: 260px;
+            font-family: monospace;
+            resize: vertical;
+        }
+        button {
+            width: 100%;
+            padding: 12px 20px;
+            background: #198754;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
         button:hover { background: #157347; }
-        .preview { border: 1px solid #dee2e6; padding: 15px; background: #fdfdfd; border-radius: 4px; height: 350px; overflow-y: auto; word-break: break-word; }
-        .success { color: #198754; margin-top: 10px; display: none; font-weight: bold; }
+        .right-pane h3 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-size: 16px;
+            color: #343a40;
+            height: 21px;
+            display: flex;
+            align-items: center;
+        }
+        .preview {
+            border: 1px solid #e0e0e0;
+            padding: 15px;
+            background: #ffffff;
+            border-radius: 8px;
+            height: 520px;
+            overflow-y: auto;
+            word-break: break-word;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+        .success { color: #198754; margin-top: 10px; display: none; font-weight: bold; text-align: center; }
         @media (max-width: 768px) {
-            .container {flex-direction: column;}
+            .container { flex-direction: column; }
         }
     </style>
 </head>
@@ -32,13 +101,19 @@
 
     <div class="judul-laman">
         <h2 class="teks-judul-laman">Konverter & Pembuat Dokumen Baru</h2>
-        <p class="teks-judul-laman">Tempel respons AI di sini atau edit dokumen yang sudah ada:</p>
+        <p class="teks-judul-laman">Tempel respons AI di sini atau edit dokumen yang sudah ada</p>
     </div>
 
     <div class="container">
         <div class="left-pane">
             <label for="judul">Judul File:</label>
-            <input id="judul" placeholder="Contoh: Panduan_Docker_Lengkap">
+            <input id="judul" placeholder="Contoh: Kontainer">
+
+            <label for="kategori">Kategori:</label>
+            <input id="kategori" placeholder="Contoh: Docker">
+
+            <label for="deskripsi">Deskripsi:</label>
+            <input id="deskripsi" placeholder="Contoh: Manajemen penyimpanan kontainer Docker">
 
             <label for="inputText">Konten Markdown:</label>
             <textarea id="inputText" placeholder="Paste teks Markdown dari AI..."></textarea>
@@ -56,11 +131,16 @@
         const inputElem = document.getElementById('inputText');
         const previewElem = document.getElementById('previewArea');
         const judulInput = document.getElementById('judul');
+        const kategoriInput = document.getElementById('kategori');
+        const deskripsiInput = document.getElementById('deskripsi');
         const saveBtn = document.getElementById('saveBtn');
         const statusElem = document.getElementById('status');
 
-        const metadata = localStorage.getItem('metadata');
-        let isEditmode = false;
+        const savedMetadata = localStorage.getItem('metadata');
+        let metadata;
+        if (savedMetadata) {
+            metadata = JSON.parse(savedMetadata);
+        }
 
         // Inisialisasi Turndown Service
         const turndownService = new TurndownService();
@@ -68,11 +148,13 @@
         // Cek apakah halaman dibuka untuk mode Edit dari Library
         window.addEventListener('DOMContentLoaded', () => {
             if (localStorage.getItem('fileId')) {
-                if (metadata.id === localStorage.getItem('fileId')) {
-                    isEditmode = true;
+                if (metadata && metadata.id === localStorage.getItem('fileId')) {
+                    localStorage.setItem('isEditMode', true);
 
                     let rawHtmlContent = localStorage.getItem('editContent');
                     judulInput.value = metadata.title;
+                    kategoriInput.value = metadata.kategori;
+                    deskripsiInput.value = metadata.deskripsi;
 
                     // Ekstraksi isi di dalam tag <div> utama file HTML
                     const match = rawHtmlContent.match(/<body>\s*<div>([\s\S]*?)<\/div>\s*<\/body>/i);
@@ -91,7 +173,6 @@
                     saveBtn.style.background = '#ffc107';
                     saveBtn.style.color = '#000';
 
-                    localStorage.removeItem('fileId');
                     localStorage.removeItem('metadata');
                     localStorage.removeItem('editContent');
                 }
@@ -115,6 +196,8 @@
         saveBtn.addEventListener('click', async () => {
             const rawText = inputElem.value;
             const judulVal = judulInput.value;
+            const kateg = kategoriInput.value;
+            const desk = deskripsiInput.value;
 
             if (!rawText.trim() || !judulVal.trim()) {
                 alert('Teks masih kosong!');
@@ -127,12 +210,14 @@
 
             try {
                 let endpoint = '/api/save';
-                let payload = { title: judulVal, content: parsedHtml };
+                let payload = { title: judulVal, content: parsedHtml, kategori: kateg, deskripsi: desk };
 
-                if (isEditMode) {
+                if (localStorage.getItem('isEditMode')) {
                     endpoint = '/api/update';
-                    payload = { oldFileName: originalFileName, newTitle: judulVal, content: parsedHtml };
+                    payload = { id:localStorage.getItem('fileId') , title: judulVal, content: parsedHtml, kategori: kateg, deskripsi: desk };
                 }
+
+                localStorage.removeItem('fileId');
 
                 const res = await fetch(endpoint, {
                     method: 'POST',
@@ -142,22 +227,22 @@
                 const result = await res.json();
 
                 if (result.success) {
-                    statusElem.textContent = isEditMode ? 'Arsip berhasil diperbarui!' : 'Berhasil disimpan ke arsip lokal!';
+                    statusElem.textContent = localStorage.getItem('isEditMode') ? 'Arsip berhasil diperbarui!' : 'Berhasil disimpan ke arsip lokal!';
                     statusElem.style.display = 'block';
                     setTimeout(() => status.style.display = 'none', 3000);
 
-                    if (!isEditMode) {
-                        inputElem.value = '';
-                        judulInput.value = '';
-                        previewElem.innerHTML = 'Hasil render akan muncul di sini...';
-                    } else {
-                        originalFileName = result.fileName;
-                    }
+                    inputElem.value = '';
+                    judulInput.value = '';
+                    kategoriInput.value = '';
+                    deskripsiInput.value = '';
+                    previewElem.innerHTML = 'Hasil render akan muncul di sini...';
+
+                    localStorage.clear();
                 } else {
                     alert('Gagal: ' + result.message);
                 }
             } catch (e) {
-                alert('Terjadi kesalahan jaringan.');
+                alert(`Terjadi kesalahan jaringan. ${e}`);
             }
         });
     </script>
