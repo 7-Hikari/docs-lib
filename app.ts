@@ -1,0 +1,223 @@
+import * as net from 'node:net';
+import * as http from 'node:http';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+import { FileController } from './controller';
+import { JsonDb } from './json-db';
+import type { ControllerDependencies } from './interfaces';
+
+interface Config {
+    host: string;
+    port: number;
+}
+const args = process.argv.slice(2);
+
+function parseArgs(arr: string[]): { config: Config; error: string[] } {
+    const config : Config = {
+        host: '127.0.0.1',
+        port: 3001,
+    };
+    let error: string[] = [];
+
+    function validateArg(key: string, value: string | undefined) {
+        if (key == 'p') {
+            const val = parseInt(value ?? '', 10);
+            if (isNaN(val) || val < 1 || val > 65535) {
+                config.port = 3001;
+                error.push(`Port tidak valid ("${value}"). Menggunakan port default 3001.`);
+            } else {
+                config.port = val;
+            }
+        } else if (key == 'h') {
+          const val = value;
+          if (!val || !net.isIP(val)) {
+              config.host = '127.0.0.1';
+              error.push(`Menggunakan host default. Format host tidak valid "${val}"`);
+          } else {
+              config.host = val;
+          }
+        }
+    }
+
+    for (let i = 0; i < arr.length; i++) {
+        const arg = arr[i]!;
+        if (arg.includes(":")) {
+            const [ip, port] = arg.split(":");
+            validateArg('h', ip);
+            validateArg('p', port)
+            break;
+        }
+        if (arg === '-p' || arg === '--port') {
+            validateArg('p', arr[i + 1])
+            i++;
+        } else if (arg === '-h' || arg === '--host') {
+            validateArg('h', arr[i + 1])
+            i++;
+        }
+    }
+    return {config, error}
+}
+
+if (args[0] === 'help') {
+    console.log('docs-library <url:port>\n');
+    console.log('docs-library [<param arg>, ....]');
+    console.log(`params :\n -h | --host\t : host tempat server berjalan (default : "127.0.0.1")\n -p | --port\t : port server berjalan (default : "3001")`);
+    process.exit(0);
+}
+const { config, error } = parseArgs(args)
+if (error.length > 0) {
+    for (const msg of error) {
+        console.error(msg);
+    }
+}
+
+const isPkg = typeof (process as any ).pkg !== 'undefined';
+
+const BASE_DIR = isPkg ? path.dirname(process.execPath) : process.cwd();
+const OUTPUT_DIR = path.join(BASE_DIR, "outputs");
+const METADATA_DB_PATH = path.join(BASE_DIR, "metadata.json");
+
+
+const PUBLIC_DIR = path.join(BASE_DIR, "public");
+
+if (!fs.existsSync(OUTPUT_DIR)) {
+    fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+}
+
+const db = new JsonDb(METADATA_DB_PATH);
+
+function sendFile(res : http.ServerResponse, filePath : fs.PathOrFileDescriptor, contentType : string) : void {
+    fs.readFile(filePath, (err, data : Buffer) => {
+        if (err) {
+            res.writeHead(404);
+            res.end("File not found");
+            return;
+        }
+        res.writeHead(200, { "Content-Type": contentType });
+        res.end(data);
+    });
+}
+
+function sendJson(res : http.ServerResponse, statusCode : number, data : object) : void {
+    res.writeHead(statusCode, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(data));
+}
+
+function handleParseBody(req : http.IncomingMessage, callback : (data: unknown) => void): void {
+    let body : string = "";
+    req.on("data", (chunk : string) => {
+        body += chunk;
+    });
+    req.on("end", () => {
+        try {
+            callback(JSON.parse(body));
+        } catch (e) {
+            callback({});
+        }
+    });
+}
+
+function generateTemplate(title : string, contentBody : string) :string {
+    return `<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>${title}</title>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 800px; margin: 40px auto; padding: 0 20px; }
+        h1, h2, h3 { color: #111; }
+        code { background: #f4f4f4; padding: 2px 5px; border-radius: 3px; font-family: monospace; }
+        pre code { display: block; padding: 10px; background: #f4f4f4; overflow-x: auto; }
+        blockquote { border-left: 4px solid #ccc; margin: 0; padding-left: 15px; color: #666; }
+    </style>
+</head>
+<body>
+    <div>${contentBody}</div>
+</body>
+</html>`;
+}
+
+function getTime() :string {
+    const time = new Date().toLocaleString('en-GB', {
+        hour12: false,
+        hourCycle: "h23",
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+    });
+    return time;
+}
+
+const controllerDependencies : ControllerDependencies = {
+    fs,
+    path,
+    outputDir: OUTPUT_DIR,
+    publicDir: PUBLIC_DIR,
+    db,
+    sendFile,
+    sendJson,
+    handleParseBody,
+    generateTemplate,
+    getTime
+};
+
+const handlers = new FileController(controllerDependencies);
+
+const server = http.createServer(async (req, res) => {
+    // 1. Sajikan file-file statis dari folder public (layout.html, origin.html, library.html)
+    if (handlers.handleStaticFiles(req, res)) {
+        return;
+    }
+    // 2. API: Ambil daftar file
+    if (handlers.handleApiList(req, res)) {
+        return;
+    }
+    // 3. API: Simpan file baru (Create)
+    if (await handlers.handleApiSave(req, res)) {
+        return;
+    }
+    // 4. API: Baca isi file tertentu (Read for Edit)
+    if (await handlers.handleApiRead(req, res)) {
+        return;
+    }
+    // 5. API: Update file yang sudah ada
+    if (await handlers.handleApiUpdate(req, res)) {
+        return;
+    }
+    // 6. API: Hapus file (Delete)
+    if (await handlers.handleApiDelete(req, res)) {
+        return;
+    }
+    // API: mendaftarkan file lama ke db
+    if (await handlers.syncFilesInDB(req, res)) {
+        return;
+    }
+    // 7. Akses file output langsung
+    if (handlers.handleOutputFiles(req, res)) {
+        return;
+    }
+    // 8. Exit server
+    if (handlers.handleExit(req, res)) {
+        return;
+    }
+
+    // Jika tidak ada handler yang cocok
+    res.writeHead(404);
+    res.end("Not Found");
+});
+
+
+server.listen(config.port, config.host, () => {
+    console.log("----------------------------------------");
+    console.log(`Local Markdown Vault (Modular) Running`);
+    console.log(` Exec Path : ${BASE_DIR}`);
+    console.log(` Started: ${new Date().toLocaleString('en-GB', {hour12:false, hourCycle:"h23"})}`);
+    console.log(` Pid: ${process.pid}`);
+    console.log(` Node: ${process.version}`);
+    console.log(` Local URL: http://${config.host}:${config.port}`);
+    console.log(` Outputs Path : ${OUTPUT_DIR}`);
+    console.log(` Metadata DB Path : ${METADATA_DB_PATH}`);
+    console.log("----------------------------------------");
+    console.log(" Tekan Ctrl+C untuk keluar.");
+});

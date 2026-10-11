@@ -3,37 +3,54 @@
 <head>
     <meta charset="UTF-8">
     <title>Origin - Editor</title>
-    <!-- Muat library secara offline/lokal -->
     <script src="lib/marked.min.js"></script>
     <script src="/lib/turndown.js"></script>
     <script src="/lib/turndown-plugin-gfm.js"></script>
     <script src="/regex.js"></script>
+    <link rel="stylesheet" href="/css/style.css">
     <style>
-        body { font-family: sans-serif; padding: 20px; color: #333; max-width: 900px; margin: 0 auto; }
+        body { font-family: sans-serif; padding: 20px; color: #333; }
+        .container {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+        }
+        .left-pane {flex: 1;}
+        .right-pane {flex: 2;}
         input, textarea { width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #ced4da; border-radius: 4px; box-sizing: border-box; }
-        textarea { height: 180px; font-family: monospace; }
+        textarea { height: 280px; font-family: monospace; resize: vertical; }
         button { padding: 10px 20px; background: #198754; color: white; border: none; cursor: pointer; border-radius: 4px; font-size: 14px; }
         button:hover { background: #157347; }
-        .preview { border: 1px solid #dee2e6; padding: 15px; background: #fdfdfd; border-radius: 4px; margin-top: 15px; height:220px; overflow-y: auto; word-break: break-word;}
+        .preview { border: 1px solid #dee2e6; padding: 15px; background: #fdfdfd; border-radius: 4px; height: 350px; overflow-y: auto; word-break: break-word; }
         .success { color: #198754; margin-top: 10px; display: none; font-weight: bold; }
+        @media (max-width: 768px) {
+            .container {flex-direction: column;}
+        }
     </style>
 </head>
 <body>
 
-    <h2>Konverter & Pembuat Dokumen Baru</h2>
-    <p>Tempel respons AI di sini atau edit dokumen yang sudah ada:</p>
+    <div class="judul-laman">
+        <h2 class="teks-judul-laman">Konverter & Pembuat Dokumen Baru</h2>
+        <p class="teks-judul-laman">Tempel respons AI di sini atau edit dokumen yang sudah ada:</p>
+    </div>
 
-    <label>Judul File:</label>
-    <input id="judul" placeholder="Contoh: Panduan_Docker_Lengkap">
+    <div class="container">
+        <div class="left-pane">
+            <label for="judul">Judul File:</label>
+            <input id="judul" placeholder="Contoh: Panduan_Docker_Lengkap">
 
-    <label>Konten Markdown:</label>
-    <textarea id="inputText" placeholder="Paste teks Markdown dari AI..."></textarea>
+            <label for="inputText">Konten Markdown:</label>
+            <textarea id="inputText" placeholder="Paste teks Markdown dari AI..."></textarea>
 
-    <button id="saveBtn">Simpan ke Arsip</button>
-    <div id="status" class="success">Berhasil disimpan ke arsip lokal!</div>
+            <button id="saveBtn">Simpan ke Arsip</button>
+            <div id="status" class="success">Berhasil disimpan ke arsip lokal!</div>
+        </div>
+        <div class="right-pane">
+            <h3>Pratinjau Instan:</h3>
+            <div id="previewArea" class="preview">Hasil render akan muncul di sini...</div>
+        </div>
 
-    <h3>Pratinjau Instan:</h3>
-    <div id="previewArea" class="preview">Hasil render akan muncul di sini...</div>
 
     <script>
         const inputElem = document.getElementById('inputText');
@@ -42,46 +59,42 @@
         const saveBtn = document.getElementById('saveBtn');
         const statusElem = document.getElementById('status');
 
-        let isEditMode = false;
-        let originalFileName = '';
+        const metadata = localStorage.getItem('metadata');
+        let isEditmode = false;
 
         // Inisialisasi Turndown Service
         const turndownService = new TurndownService();
 
         // Cek apakah halaman dibuka untuk mode Edit dari Library
         window.addEventListener('DOMContentLoaded', () => {
-            if (localStorage.getItem('editMode') === 'true') {
-                isEditMode = true;
-                originalFileName = localStorage.getItem('editFileName');
-                let rawHtmlContent = localStorage.getItem('editContent');
+            if (localStorage.getItem('fileId')) {
+                if (metadata.id === localStorage.getItem('fileId')) {
+                    isEditmode = true;
 
-                judulInput.value = originalFileName.replace('.html', '').replace(/_/g, ' ');
-                judulInput.disabled = false; // Nama file dikunci saat mode edit
+                    let rawHtmlContent = localStorage.getItem('editContent');
+                    judulInput.value = metadata.title;
 
-                // Ekstraksi isi di dalam tag <div> utama file HTML
-                const match = rawHtmlContent.match(/<body>\s*<div>([\s\S]*?)<\/div>\s*<\/body>/i);
-                const htmlBody = match ? match[1] : rawHtmlContent;
+                    // Ekstraksi isi di dalam tag <div> utama file HTML
+                    const match = rawHtmlContent.match(/<body>\s*<div>([\s\S]*?)<\/div>\s*<\/body>/i);
+                    const htmlBody = match ? match[1] : rawHtmlContent;
 
-                var turndownService = new TurndownService();
-                var gfm = turndownPluginGfm.gfm;
-                turndownService.use(gfm);
+                    var turndownService = new TurndownService();
+                    var gfm = turndownPluginGfm.gfm;
+                    turndownService.use(gfm);
 
-                // UBAH HTML KEMBALI MENJADI MARKDOWN menggunakan Turndown!
-                const markdownContent = turndownService.turndown(htmlBody);
-                inputElem.value = markdownContent;
+                    const markdownContent = turndownService.turndown(htmlBody);
+                    inputElem.value = markdownContent;
 
-                // Tampilkan pratinjaunya
-                previewElem.innerHTML = marked.parse(markdownContent);
+                    previewElem.innerHTML = marked.parse(markdownContent);
 
-                // Ubah gaya tombol jadi mode Edit (Kuning)
-                saveBtn.textContent = 'Perbarui Arsip (Update)';
-                saveBtn.style.background = '#ffc107';
-                saveBtn.style.color = '#000';
+                    saveBtn.textContent = 'Perbarui Arsip (Update)';
+                    saveBtn.style.background = '#ffc107';
+                    saveBtn.style.color = '#000';
 
-                // Bersihkan localStorage
-                localStorage.removeItem('editMode');
-                localStorage.removeItem('editFileName');
-                localStorage.removeItem('editContent');
+                    localStorage.removeItem('fileId');
+                    localStorage.removeItem('metadata');
+                    localStorage.removeItem('editContent');
+                }
             }
         });
 

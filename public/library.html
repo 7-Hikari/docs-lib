@@ -3,34 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <title>Library - Arsip</title>
-    <style>
-        body { font-family: sans-serif; padding: 20px; color: #333; display: flex; gap: 20px; max-width: 1200px; margin: 0 auto; box-sizing: border-box; }
-        .list-panel { flex: 1; border-right: 1px solid #dee2e6; padding-right: 15px; max-height: 90vh; overflow-y: auto; }
-        .view-panel { flex: 2; display: flex; flex-direction: column; height: 90vh; }
-        ul { list-style: none; padding: 0; }
-        li { padding: 10px; margin-bottom: 8px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; }
-        li:hover { background: #e9ecef; }
-        button { padding: 5px 10px; border: none; border-radius: 3px; cursor: pointer; font-size: 12px; }
-        .btn-view { background: #0dcaf0; color: #000; }
-        .btn-del { background: #dc3545; color: #fff; }
-        iframe { flex: 1; border: 1px solid #dee2e6; border-radius: 4px; background: #fff; margin-top: 10px; }
-        .toolbar { display: flex; gap: 10px; margin-bottom: 10px; }
-        .btn-action { background: #0d6efd; color: #fff; padding: 8px 15px; font-size: 14px; }
-        li div:hover .file-name {
-            animation: marquee 4s linear infinite;
-        }
-
-        @keyframes marquee {
-            0% { transform: translateX(0); }
-            100% { transform: translateX(-60%); }
-        }
-    </style>
+    <link rel="stylesheet" href="/css/library.css">
+    <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
 
     <div class="list-panel">
-        <h3>Daftar Arsip File</h3>
-        <button onclick="loadFiles()" style="margin-bottom: 10px; background: #6c757d; color: #fff;">🔄 Refresh List</button>
+        <div class="judul-laman">
+            <h3 class="teks-judul-laman">Daftar Arsip File</h3>
+        </div>
+        <div class="div-menu-item">
+            <button onclick="refreshDir()" class="menu-item">&#x1f504; Refresh</button>
+            <label class="cb menu-item">
+            <input type="checkbox" id="viewAll" name="viewAll" value="true">
+                View All
+            </label>
+        </div>
         <ul id="fileList">
             <li>Memuat data...</li>
         </ul>
@@ -41,7 +29,7 @@
             <span id="currentFileName" style="font-weight: bold; align-self: center;"></span>
             <button class="btn-action" onclick="openFull()">Buka di Tab Baru</button>
         </div>
-        <iframe id="fileViewer" src="about:blank"></iframe>
+        <iframe id="fileViewer" srcdoc=""></iframe>
     </div>
 
     <script>
@@ -49,7 +37,10 @@
         const fileViewer = document.getElementById('fileViewer');
         const toolbar = document.getElementById('toolbar');
         const currentFileNameElem = document.getElementById('currentFileName');
+        const viewAll = document.getElementById('viewAll');
         let activeFile = '';
+        let groupedFiles = {};
+        let currentCategory = '';
 
         async function loadFiles() {
             try {
@@ -57,23 +48,9 @@
                 const data = await res.json();
                 fileListElem.innerHTML = '';
                 if (data.success && data.files.length > 0) {
-                    data.files.forEach(file => {
-                        const li = document.createElement('li');
-                        li.style.cssText = "display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #eee; overflow: hidden;";
-                        li.innerHTML = `
-                          <div style="overflow: hidden; white-space: nowrap; flex-grow: 1; position: relative;">
-                              <span class="file-name" title="${file.name}" style="display: inline-block; font-weight: 500; transition: transform 0.3s ease;">
-                                  ${file.name}
-                              </span>
-                          </div>
-                          <div style="display: flex; gap: 6px; border-left: 1px dashed #dee2e6; padding-left: 12px; flex-shrink: 0;">
-                                <button class="btn-view" onclick="viewFile('${file.name}')">&#128065</button>
-                                <button class="btn-edit" onclick="editFile('${file.name}')" style="background: #ffc107; color: #000;">&#9998</button>
-                                <button class="btn-del" onclick="deleteFile('${file.name}')">&#128465</button>
-                            </div>
-                        `;
-                        fileListElem.appendChild(li);
-                    });
+                    window.filesData = data.files;
+                    groupedFiles = groupByCategory(data.files);
+                    renderLib(viewAll.checked);
                 } else {
                     fileListElem.innerHTML = '<li>Belum ada arsip tersimpan.</li>';
                 }
@@ -82,31 +59,60 @@
             }
         }
 
-        async function editFile(fileName) {
-                    try {
-                        const res = await fetch(`/api/read/${encodeURIComponent(fileName)}`);
-                        const data = await res.json();
-                        if (data.success) {
-                            // Simpan data ke localStorage agar bisa dibaca oleh origin.html
-                            localStorage.setItem('editMode', 'true');
-                            localStorage.setItem('editFileName', fileName);
-                            localStorage.setItem('editContent', data.content);
+        async function refreshDir() {
+            try {
+                const res = await fetch(`/api/sync`, { method: 'POST' });
+                const data = await res.json();
+                alert(data.message);
+            } catch (e) {alert(e);}
+            loadFiles()
+        }
 
-                            // Pindahkan menu aktif di parent (layout.html) ke Origin dan alihkan iframe
-                            window.parent.loadPage('/origin', window.parent.document.getElementById('menuOrigin'));
-                        } else {
-                            alert('Gagal membaca isi file.');
-                        }
-                    } catch (e) {
-                        alert('Terjadi kesalahan jaringan.');
-                    }
+        function groupByCategory(files) {
+            const groups = {};
+            files.forEach(file => {
+                const category = file.kategori || 'uncategorized';
+                if (!groups[category]) {
+                    groups[category] = [];
                 }
+                groups[category].push(file);
+            });
+            return groups;
+        }
 
-        function viewFile(fileName) {
-            activeFile = fileName;
-            currentFileNameElem.textContent = fileName;
-            toolbar.style.display = 'flex';
-            fileViewer.src = `/outputs/${encodeURIComponent(fileName)}`;
+        async function editFile(fileId) {
+            try {
+                const res = await fetch(`/api/read/${encodeURIComponent(fileId)}`);
+                const data = await res.json();
+                if (data.success) {
+                    localStorage.setItem('fileId', fileId);
+                    localStorage.setItem('metadata', data.metadata);
+                    localStorage.setItem('editContent', data.content);
+
+                    window.parent.loadPage('/origin', window.parent.document.getElementById('menuOrigin'));
+                } else {
+                    alert('Gagal membaca isi file.');
+                }
+            } catch (e) {
+                alert('Terjadi kesalahan jaringan.');
+            }
+        }
+
+        async function viewFile(fileId) {
+            try {
+                const res = await fetch(`/api/read/${encodeURIComponent(fileId)}`);
+                const data = await res.json();
+                if (data.success) {
+                    activeFile = fileId;
+                    currentFileNameElem.textContent = data.metadata.title;
+                    toolbar.style.display = 'flex';
+                    fileViewer.srcdoc = data.content;
+                } else {
+                    currentFileNameElem.textContent = data.message;
+                }
+            } catch(e) {
+                alert('Terjadi kesalahan.');
+            }
         }
 
         function openFull() {
@@ -115,14 +121,14 @@
             }
         }
 
-        async function deleteFile(fileName) {
+        async function deleteFile(fileId, fileName) {
             if (!confirm(`Yakin ingin menghapus ${fileName}?`)) return;
             try {
-                const res = await fetch(`/api/delete/${encodeURIComponent(fileName)}`, { method: 'DELETE' });
+                const res = await fetch(`/api/delete/${encodeURIComponent(fileId)}`, { method: 'DELETE' });
                 const data = await res.json();
                 if (data.success) {
                     if (activeFile === fileName) {
-                        fileViewer.src = 'about:blank';
+                        fileViewer.srcdoc = '';
                         toolbar.style.display = 'none';
                     }
                     loadFiles();
@@ -134,7 +140,94 @@
             }
         }
 
+        function goToCategory(categoryName) {
+            currentCategory = categoryName;
+            renderLib();
+        }
+        function goBack() {
+            currentCategory = '';
+            renderLib();
+        }
+
+        function renderLib(all) {
+            if (window.filesData.length == 0) return;
+            fileListElem.innerHTML = '';
+
+            if (all){
+                window.filesData.forEach(file => {
+                  fileListElem.appendChild(createFileListItem(file));
+                });
+            } else {
+              if (currentCategory !== '') {
+                  const liBack = document.createElement('li');
+                  liBack.className = 'back-item';
+                  liBack.innerHTML = `<span> ... </span>`;
+                  liBack.onclick = goBack;
+                  fileListElem.appendChild(liBack);
+              }
+
+              if (currentCategory === '') {
+                  const categories = Object.keys(groupedFiles).sort((a, b) => {
+                      if (a === 'uncategorized') return 1;
+                      if (b === 'uncategorized') return -1;
+                      return a.localeCompare(b);
+                  });
+
+                  if (categories.length === 0) {
+                      fileListElem.innerHTML = '<li>Belum ada kategori arsip.</li>';
+                      return;
+                  }
+
+                  categories.forEach(category => {
+                      const liCategory = document.createElement('li');
+                      liCategory.className = 'folder-item';
+                      liCategory.innerHTML = `
+                          <span>&#128193; ${category === 'uncategorized' ? 'Uncategorized' : category}</span>
+                          <span style="font-size: 0.8em; color: #666; font-weight: normal;">(${groupedFiles[category].length} file)</span>
+                      `;
+                      liCategory.onclick = () => goToCategory(category);
+                      fileListElem.appendChild(liCategory);
+                  });
+              } else {
+                  const filesInCurrentCategory = groupedFiles[currentCategory];
+
+                  if (!filesInCurrentCategory || filesInCurrentCategory.length === 0) {
+                      fileListElem.innerHTML += `<li>Tidak ada file di kategori ini.</li>`;
+                      return;
+                  }
+
+                  filesInCurrentCategory.sort((a, b) => a.title.localeCompare(b.title)).forEach(file => {
+                      fileListElem.appendChild(createFileListItem(file));
+                  });
+              }
+            }
+        }
+
+        function createFileListItem(file) {
+            const li = document.createElement('li');
+            li.className = 'file-item';
+            li.style.cssText = "display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-bottom: 1px solid #eee; overflow: hidden; background: #fff;"; // Sesuaikan padding/margin
+            li.innerHTML = `
+              <div style="flex-grow: 1; overflow: hidden;">
+                  <span class="file-name" title="${file.title}">
+                      ${file.title}
+                  </span>
+              </div>
+              <div style="display: flex; gap: 6px; border-left: 1px dashed #dee2e6; padding-left: 12px; flex-shrink: 0;">
+                    <button class="btn-view" onclick="viewFile('${file.id}')">&#128065;</button>
+                    <button class="btn-edit" onclick="editFile('${file.id}')" style="background: #ffc107; color: #000;">&#9998;</button>
+                    <button class="btn-del" onclick="deleteFile('${file.id}', '${file.title}')">&#128465;</button>
+                </div>
+            `;
+            return li;
+        }
+
+        viewAll.addEventListener('change', (e) => {
+            e.target.checked ? renderLib(true) : renderLib(false);
+        });
+
         loadFiles();
+
     </script>
 </body>
 </html>

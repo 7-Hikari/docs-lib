@@ -1,5 +1,6 @@
 {
   "name": "docs-library",
+  "type": "module",
   "version": "1.0.0",
   "main": "app.js",
   "bin": "app.js",
@@ -10,5 +11,16 @@
     "targets": [
       "node18-win-x64"
     ]
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.4",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "scripts": {
+    "dev": "tsx app.ts",
+    "build": "tsc",
+    "start": "node dist/app.js"
   }
 }

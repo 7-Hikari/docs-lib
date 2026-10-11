@@ -1,0 +1,58 @@
+body { font-family: sans-serif; padding: 20px; color: #333; display: flex; gap: 20px; box-sizing: border-box; }
+.list-panel { flex: 1; border-right: 1px solid #dee2e6; padding-right: 15px; max-height: 90vh; overflow-y: auto; }
+.view-panel { flex: 2; display: flex; flex-direction: column; height: 90vh; }
+.cb {
+    padding: 1px;
+    padding-right: 2%;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-family: sans-serif;
+    font-size: 14px;
+}
+.div-menu-item {display: flex;align-items: center;gap: 8px;}
+.cb input {width: 16px;height: 16px;cursor: pointer;}
+.menu-item {margin-bottom: 10px; background: #6c757d; color: #fff;}
+ul { list-style: none; padding: 0; }
+
+.folder-item, .file-item, .back-item {
+    padding: 10px;
+    margin-bottom: 8px;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+}
+.folder-item { background: #e0e0e0; font-weight: bold; }
+.folder-item:hover { background: #d0d0d0; }
+
+.file-item { background: #f8f9fa; font-weight: normal; font-size: 0.9em; }
+.file-item:hover { background: #e9ecef; }
+
+.back-item { background: #6c757d; color: #fff; font-weight: bold;}
+.back-item:hover { background: #5a6268; }
+
+button { padding: 5px 10px; border: none; border-radius: 3px; cursor: pointer; font-size: 12px; }
+.btn-view { background: #0dcaf0; color: #000; }
+.btn-del { background: #dc3545; color: #fff; }
+iframe { flex: 1; border: 1px solid #dee2e6; border-radius: 4px; background: #fff; margin-top: 10px; }
+.toolbar { display: flex; gap: 10px; margin-bottom: 10px; }
+.btn-action { background: #0d6efd; color: #fff; padding: 8px 15px; font-size: 14px; }
+.file-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    flex-grow: 1;
+    padding-right: 10px;
+}
+
+li div:hover .file-name {
+    animation: marquee 4s linear infinite;
+}
+@keyframes marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-60%); }
+}

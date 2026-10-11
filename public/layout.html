@@ -2,32 +2,110 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Local Markdown Vault</title>
+    <title>Local Markdown Vault (Pure CSS Toggle)</title>
     <style>
         body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f8f9fa; display: flex; height: 100vh; overflow: hidden; }
-        .sidebar { width: 260px; background: #212529; color: #fff; display: flex; flex-direction: column; }
-        .sidebar-brand { padding: 20px; font-size: 18px; font-weight: bold; background: #1a1e21; border-bottom: 1px solid #373b3e; }
-        .sidebar-menu { list-style: none; padding: 0; margin: 0; flex: 1; }
-        .sidebar-menu li a { display: block; padding: 15px 20px; color: #adb5bd; text-decoration: none; transition: 0.2s; }
-        .sidebar-menu li a:hover, .sidebar-menu li a.active { background: #0d6efd; color: #fff; }
+        #nav-toggle {display: none;}
+        .sidebar {
+            width: 260px;
+            background: #212529;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            transition: width 0.3s ease;
+            position: relative;
+            flex-shrink: 0;
+        }
 
+        #nav-toggle:checked ~ .sidebar {width: 60px;}
+        #nav-toggle:checked ~ .sidebar .sidebar-brand {padding: 20px 10px;text-align: center;}
+        #nav-toggle:checked ~ .sidebar .sidebar-brand span.brand-text {display: none;}
+        #nav-toggle:checked ~ .sidebar .sidebar-menu li a {padding: 15px 10px;text-align: center;}
+        #nav-toggle:checked ~ .sidebar .sidebar-menu li a .menu-text {display: none;}
+        #nav-toggle:checked ~ .sidebar .sidebar-menu li a .menu-icon {margin-right: 0;}
+        #nav-toggle:checked ~ .sidebar .sidebar-toggle::before {content: "\25B6"; margin-right: -5px;}
+
+        .sidebar-brand {
+            padding: 20px;
+            font-size: 18px;
+            font-weight: bold;
+            background: #1a1e21;
+            border-bottom: 1px solid #373b3e;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+        .sidebar-brand .icon { margin-right: 10px; }
+        .sidebar-menu { list-style: none; padding: 0; margin: 0; flex: 1; }
+        .sidebar-menu li a {
+            display: flex;
+            align-items: center;
+            padding: 15px 20px;
+            color: #adb5bd;
+            text-decoration: none;
+            transition: background 0.2s, color 0.2s;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+        .sidebar-menu li a .menu-icon { margin-right: 10px; }
+        .sidebar-menu li a:hover, .sidebar-menu li a.active { background: #0d6efd; color: #fff; }
         .sidebar-menu li.exit-item { margin-top: auto; border-top: 1px solid #373b3e; }
         .sidebar-menu li.exit-item a { color: #ff6b6b; }
         .sidebar-menu li.exit-item a:hover { background: #dc3545; color: #fff; }
 
-        .main-container { flex: 1; display: flex; flex-direction: column; height: 100vh; }
+        .main-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
         iframe { flex: 1; border: none; background: #fff; }
+
+        .sidebar-toggle {
+            position: absolute;
+            top: 15px;
+            right: -15px;
+            background: #0d6efd;
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.1em;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+        .sidebar-toggle::before {content: "\25C0"; margin-right: 5px; margin-bottom: 2px; }
+        .sidebar-toggle:hover {background: #0b5ed7;}
     </style>
 </head>
 <body>
+    <input type="checkbox" id="nav-toggle">
 
     <div class="sidebar">
-        <div class="sidebar-brand">📁 Vault Manager</div>
+        <div class="sidebar-brand">
+            <span class="icon">&#x1f4c1;</span>
+            <span class="brand-text">Vault Manager</span>
+        </div>
         <ul class="sidebar-menu">
-            <li><a href="#" id="menuOrigin" onclick="loadPage('/origin', this)" class="active">✍️ Origin (Create)</a></li>
-            <li><a href="#" id="menuLibrary" onclick="loadPage('/library', this)">📚 Library (Manage)</a></li>
-            <li class="exit-item"><a href="#" id="exit" onclick="exit()">Exit</a></li>
+            <li><a href="#" id="menuOrigin" onclick="loadPage('/origin', this)" class="active">
+                <span class="menu-icon">&#x270d;&#xfe0f;</span>
+                <span class="menu-text">Origin (Create)</span>
+            </a></li>
+            <li><a href="#" id="menuLibrary" onclick="loadPage('/library', this)">
+                <span class="menu-icon">&#x1f4da;</span>
+                <span class="menu-text">Library (Manage)</span>
+            </a></li>
+            <li class="exit-item"><a href="#" id="exit" onclick="exit()">
+                <span class="menu-icon">&#x274c;</span>
+                <span class="menu-text">Exit</span>
+            </a></li>
         </ul>
+
+        <label for="nav-toggle" class="sidebar-toggle"></label>
     </div>
 
     <div class="main-container">
@@ -36,17 +114,27 @@
 
     <script>
         const iframe = document.getElementById('contentFrame');
+        const navToggle = document.getElementById('nav-toggle');
 
         function loadPage(url, element) {
             document.querySelectorAll('.sidebar-menu a').forEach(a => a.classList.remove('active'));
             element.classList.add('active');
             iframe.src = url;
+
+            if (!navToggle.checked && url === '/library') {
+                navToggle.checked = true;
+            }
         }
 
         async function exit() {
           if (!confirm(`Yakin mau keluar?`)) return;
-          const res = await fetch(`/exit`, { method: 'GET' });
-          alert('Koneksi berhasil diputus');
+          try {
+              const res = await fetch(`/exit`, { method: 'GET' });
+              const data = await res.text();
+              alert(data);
+          } catch (e) {
+              alert('Terjadi kesalahan saat mencoba memutus koneksi.');
+          }
         }
     </script>
 </body>

@@ -1,0 +1,13 @@
+services:
+  docs-library:
+    build:
+      context: .
+    container_name: docs-library
+    image: docs-library:latest
+    user: "${UID:-1000}:${GID:-1000}"
+    command: tail -f /dev/null
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+    restart: no
