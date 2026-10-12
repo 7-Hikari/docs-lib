@@ -3,12 +3,15 @@ import * as http from 'node:http';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { FileController } from './controller';
-import { JsonDb } from './json-db';
-import type { ControllerDependencies } from './interfaces';
+import { FileController } from './controller.js';
+import { JsonDb } from './json-db.js';
+import type { ControllerDependencies } from './interfaces.js';
 
-const isPkg = typeof (process as any ).pkg !== 'undefined';
+const isPkg = typeof (process as any).pkg !== 'undefined';
 const BASE_DIR = isPkg ? path.dirname(process.execPath) : process.cwd();
+const PUBLIC_DIR = isPkg
+    ? path.join(__dirname, '../public')
+    : path.join(process.cwd(), 'public');
 const CONF = path.join(BASE_DIR, "config.conf")
 
 interface Config {
@@ -88,24 +91,31 @@ if (error.length > 0) {
 const OUTPUT_DIR = path.join(BASE_DIR, "outputs");
 const METADATA_DB_PATH = path.join(BASE_DIR, "metadata.json");
 
-const PUBLIC_DIR = path.join(BASE_DIR, "public");
-
 if (!fs.existsSync(OUTPUT_DIR)) {
     fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 }
 
 const db = new JsonDb(METADATA_DB_PATH);
 
-function sendFile(res : http.ServerResponse, filePath : fs.PathOrFileDescriptor, contentType : string) : void {
-    fs.readFile(filePath, (err, data : Buffer) => {
-        if (err) {
-            res.writeHead(404);
-            res.end("File not found");
-            return;
-        }
-        res.writeHead(200, { "Content-Type": contentType });
-        res.end(data);
-    });
+/**
+ * Mengirim file ke frontend (client-side)
+ * Pengelola tunggal untuk path ke arah client
+ * @param res {http.ServerResponse}
+ * @param relativePath {string} - nama file tanpa path direktori
+ * @param contentType {string}
+ * @param isSource {boolean} - {true : [path public, pembangun UI utama],
+ * false: [path outputs, hasil selama aplikasi berjalan]}
+ */
+
+function sendFile(res: http.ServerResponse, relativePath: string, contentType: string, isSource: boolean): void {
+    const absolutePath = path.join(isSource ? PUBLIC_DIR : OUTPUT_DIR, relativePath);
+    if (fs.existsSync(absolutePath) && fs.statSync(absolutePath).isFile()) {
+        res.writeHead(200, { 'Content-Type': contentType });
+        fs.createReadStream(absolutePath).pipe(res);
+    } else {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('File not found ya anjing');
+    }
 }
 
 function sendJson(res : http.ServerResponse, statusCode : number, data : object) : void {

@@ -1,7 +1,7 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { JsonDb } from './json-db';
+import { JsonDb } from './json-db.js';
 
 /**
  * Representasi metadata untuk setiap dokumen HTML.
@@ -54,7 +54,7 @@ export interface ControllerDependencies {
     outputDir: string;
     publicDir: string;
     db: JsonDb;
-    sendFile: (res: ServerResponse, filePath: fs.PathOrFileDescriptor, contentType: string) => void;
+    sendFile: (res: ServerResponse, filePath: string, contentType: string, isSource:boolean) => void;
     sendJson: (res: ServerResponse, statusCode: number, data: object) => void;
     handleParseBody: (req: IncomingMessage, callback: (data: unknown) => void) => void; // Akan diubah namanya jadi handleParseBody
     generateTemplate: (title: string, contentBody: string) => string;

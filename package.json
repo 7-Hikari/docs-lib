@@ -1,11 +1,12 @@
 {
   "name": "docs-library",
-  "type": "module",
+  "type": "commonjs",
   "version": "1.0.0",
-  "main": "app.js",
-  "bin": "app.js",
+  "main": "dist/app.js",
+  "bin": "dist/app.js",
   "pkg": {
     "assets": [
+      "dist/**/*",
       "public/**/*"
     ],
     "targets": [
@@ -21,6 +22,7 @@
   "scripts": {
     "dev": "tsx app.ts",
     "build": "tsc",
-    "start": "node dist/app.js"
+    "start": "node dist/app.js",
+    "pkg": "pkg . --output docs-library.exe"
   }
 }

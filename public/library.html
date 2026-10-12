@@ -25,11 +25,21 @@
     </div>
 
     <div class="view-panel">
-        <div class="toolbar" id="toolbar" style="display:none;">
-            <span id="currentFileName" style="font-weight: bold; align-self: center;"></span>
+        <div class="toolbar" id="toolbar">
+            <div class="toolbar-info">
+                <span id="currentFileName" class="curfilename"></span>
+            </div>
             <button class="btn-action" onclick="openFull()">Buka di Tab Baru</button>
         </div>
         <iframe id="fileViewer" srcdoc=""></iframe>
+        <div class="toolbar-info">
+            <span class="timestamp-file">Created At</span>
+            <span class="timestamp-file">Last Modified</span>
+        </div>
+        <div class="toolbar-info">
+            <span id="currentFileCreated" class="timestamp-file"></span>
+            <span id="currentFileModified" class="timestamp-file"></span>
+        </div>
     </div>
 
     <script>
@@ -37,6 +47,8 @@
         const fileViewer = document.getElementById('fileViewer');
         const toolbar = document.getElementById('toolbar');
         const currentFileNameElem = document.getElementById('currentFileName');
+        const currentCreatedElem = document.getElementById('currentFileCreated');
+        const currentModifiedElem = document.getElementById('currentFileModified');
         const viewAll = document.getElementById('viewAll');
         let activeFile = '';
         let groupedFiles = {};
@@ -105,13 +117,18 @@
                 if (data.success) {
                     activeFile = fileId;
                     currentFileNameElem.textContent = data.metadata.title;
+                    currentCreatedElem.innerText = data.metadata.createdAt;
+                    currentModifiedElem.innerText = data.metadata.lastModified;
                     toolbar.style.display = 'flex';
+                    document.querySelectorAll('.timestamp-file').forEach(e => {
+                       e.style.display = 'block'
+                    });
                     fileViewer.srcdoc = data.content;
                 } else {
                     currentFileNameElem.textContent = data.message;
                 }
             } catch(e) {
-                alert('Terjadi kesalahan.');
+                alert('Terjadi kesalahan saat membaca.' + e);
             }
         }
 
@@ -139,7 +156,7 @@
                     alert('Gagal menghapus file.');
                 }
             } catch (e) {
-                alert('Terjadi kesalahan.');
+                alert('Terjadi kesalahan pada hapus.');
             }
         }
 
@@ -164,7 +181,20 @@
               if (currentCategory !== '') {
                   const liBack = document.createElement('li');
                   liBack.className = 'back-item';
-                  liBack.innerHTML = `<span> ... </span>`;
+
+                  const backdiv = document.createElement('div')
+                  backdiv.className = 'back-item-div'
+
+                  const spanRoot = document.createElement('span');
+                  spanRoot.textContent = 'root';
+                  const spanCategory = document.createElement('span');
+                  spanCategory.textContent = currentCategory;
+
+                  backdiv.appendChild(spanRoot);
+                  backdiv.appendChild(spanCategory);
+
+                  liBack.appendChild(backdiv);
+
                   liBack.onclick = goBack;
                   fileListElem.appendChild(liBack);
               }

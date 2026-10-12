@@ -78,26 +78,29 @@ export class FileController {
         */
     handleStaticFiles(req: IncomingMessage, res:ServerResponse):boolean {
         if (req.url === "/" || req.url === "/layout") {
-            this.sendFile(res, this.path.join(this.publicDir, "layout.html"), "text/html; charset=utf-8");
+            this.sendFile(res, "layout.html", "text/html; charset=utf-8", true);
             return true;
         } else if (req.url === "/origin") {
-            this.sendFile(res, this.path.join(this.publicDir, "origin.html"), "text/html; charset=utf-8");
+            this.sendFile(res, "origin.html", "text/html; charset=utf-8", true);
             return true;
         } else if (req.url === "/library") {
-            this.sendFile(res, this.path.join(this.publicDir, "library.html"), "text/html; charset=utf-8");
+            this.sendFile(res, "library.html", "text/html; charset=utf-8", true);
             return true;
         } else if (
             req.url?.startsWith("/lib/") ||
             req.url?.endsWith(".js") ||
             req.url?.endsWith(".css")
         ) {
-            const filePath = this.path.join(this.publicDir, req.url || '');
-            if (filePath.startsWith(this.publicDir) && this.fs.existsSync(filePath)) {
-                const ext = this.path.extname(filePath);
+            const relativeUrl = req.url || '';
+            const absolutePath = this.path.join(this.publicDir, relativeUrl);
+
+            if (absolutePath.startsWith(this.publicDir) && this.fs.existsSync(absolutePath)) {
+                const ext = this.path.extname(absolutePath);
                 let contentType = "text/plain";
                 if (ext === ".js") contentType = "application/javascript";
                 else if (ext === ".css") contentType = "text/css";
-                this.sendFile(res, filePath, contentType);
+
+                this.sendFile(res, relativeUrl, contentType, true);
             } else {
                 res.writeHead(404);
                 res.end("File Not Found");
@@ -395,9 +398,8 @@ export class FileController {
      * @param {http.ServerResponse} res
      * @returns {boolean} True jika permintaan ditangani, false jika tidak.
      */
-     public handleOutputFiles(req: IncomingMessage, res: ServerResponse): boolean { // Perbaikan: Return type menjadi boolean
+     public handleOutputFiles(req: IncomingMessage, res: ServerResponse): boolean {
         if (req.url?.startsWith("/outputs/")) {
-            // Perbaikan: Pastikan req.url adalah string
             const urlString: string = req.url;
             const id: string = decodeURIComponent(urlString.replace("/outputs/", ""));
             const metadata  : DocumentMetadata|undefined = this.db.findById(id);
@@ -410,7 +412,7 @@ export class FileController {
             const filePath: string = this.getHtmlFilePath(metadata.fileName);
 
             if (filePath.startsWith(this.outputDir) && this.fs.existsSync(filePath)) {
-                this.sendFile(res, filePath, "text/html; charset=utf-8");
+                this.sendFile(res, metadata.fileName, "text/html; charset=utf-8", false);
             } else {
                 this.sendJson(res, 404, { success: false, message: "File output tidak ditemukan di lokasi fisik." } as ApiResponse);
             }

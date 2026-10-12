@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-import type { DocumentMetadata } from './interfaces';
+import type { DocumentMetadata } from './interfaces.js';
 
 /**
  * Modul untuk mengelola database berbasis file JSON.
