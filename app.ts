@@ -78,7 +78,7 @@ if (args[0] === 'help') {
     console.log('docs-library <url:port>\n');
     console.log('docs-library [<param arg>, ....]');
     console.log(`params :\n -h | --host\t : host tempat server berjalan (default : "127.0.0.1")\n -p | --port\t : port server berjalan (default : "3001")`);
-    console.log(`-a | --auth\t : ubah <username:password>`)
+    console.log(` -a | --auth\t : ubah <username:password>`)
     process.exit(0);
 }
 const { config, error } = parseArgs(args)

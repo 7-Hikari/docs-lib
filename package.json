@@ -1,16 +1,13 @@
 {
   "name": "docs-library",
   "type": "commonjs",
-  "version": "1.0.0",
+  "version": "2.1.2",
   "main": "dist/app.js",
   "bin": "dist/app.js",
   "pkg": {
     "assets": [
       "dist/**/*",
       "public/**/*"
-    ],
-    "targets": [
-      "node18-win-x64"
     ]
   },
   "devDependencies": {
@@ -23,6 +20,7 @@
     "dev": "tsx app.ts",
     "build": "tsc",
     "start": "node dist/app.js",
-    "pkg": "pkg . --output docs-library.exe"
+    "pkg-win": "pkg . --targets node18-win-x64 --output docs-library.exe",
+    "pkg-linux": "pkg . --targets node18-linux-x64 --output docs-library"
   }
 }
