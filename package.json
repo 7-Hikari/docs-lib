@@ -22,5 +22,9 @@
     "start": "node dist/app.js",
     "pkg-win": "pkg . --targets node18-win-x64 --output docs-library.exe",
     "pkg-linux": "pkg . --targets node18-linux-x64 --output docs-library"
+  },
+  "dependencies": {
+    "@googleapis/drive": "^20.1.0",
+    "pkg": "^5.8.1"
   }
 }

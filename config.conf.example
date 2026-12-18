@@ -1,0 +1,11 @@
+# public access configuration
+PUBLIC_USER=administrator
+PUBLIC_PASS=admin
+
+#drive configuration
+CLIENT_ID=your-oauth-client-id.apps.googleusercontent.com
+CLIENT_SECRET=your-oauth-client-secret
+REDIRECT_URI=http://127.0.0.1:53682/oauth2callback
+REFRESH_TOKEN=your-refresh-token
+DRIVE_FOLDER_ID=optional-target-folder-id
+DRIVE_SCOPE=https://www.googleapis.com/auth/drive.file

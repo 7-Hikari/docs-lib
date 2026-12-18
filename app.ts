@@ -5,23 +5,30 @@ import * as path from 'node:path';
 
 import { FileController } from './controller.js';
 import { JsonDb } from './json-db.js';
+import { Configure, resolveBaseDir, resolveConfigPath } from './configurate.js';
 import type { ControllerDependencies } from './interfaces.js';
 
 const isPkg = typeof (process as any).pkg !== 'undefined';
-const BASE_DIR = isPkg ? path.dirname(process.execPath) : process.cwd();
+const BASE_DIR = resolveBaseDir();
 const PUBLIC_DIR = isPkg
     ? path.join(__dirname, '../public')
     : path.join(process.cwd(), 'public');
-const CONF = path.join(BASE_DIR, "config.conf")
+const CONF = resolveConfigPath();
 
-interface Config {
+// Pemuat konfigurasi tunggal untuk seluruh aplikasi (file config.conf + environment variable).
+const appConfig = new Configure(CONF).load({
+    PUBLIC_USER: 'administrator',
+    PUBLIC_PASS: 'admin',
+});
+
+interface ServerConfig {
     host: string;
     port: number;
 }
 const args = process.argv.slice(2);
 
-function parseArgs(arr: string[]): { config: Config; error: string[] } {
-    const config : Config = {
+function parseArgs(arr: string[]): { config: ServerConfig; error: string[] } {
+    const config : ServerConfig = {
         host: '127.0.0.1',
         port: 3001,
     };
@@ -64,10 +71,12 @@ function parseArgs(arr: string[]): { config: Config; error: string[] } {
         } else if (arg === '-a' || arg === '--auth') {
             const value = arr[i + 1];
             if (value && value.includes(':')) {
-                const x = value.split(':');
-                const pass = x[1]!;
-                FileController.rewriteAuth(CONF, pass);
-                break;
+                const separator = value.indexOf(':');
+                const user = value.slice(0, separator);
+                const pass = value.slice(separator + 1);
+                appConfig.setMany({ PUBLIC_USER: user, PUBLIC_PASS: pass });
+                console.log(`Kredensial autentikasi disimpan ke ${CONF}`);
+                process.exit(0);
             }
         }
     }
@@ -209,9 +218,11 @@ const server = http.createServer(async (req, res) => {
 
         const base64Credentials = authHeader.split(' ')[1]!;
         const credentials = Buffer.from(base64Credentials, 'base64').toString('utf8');
-        const [user, password] = credentials.split(':');
+        const separator = credentials.indexOf(':');
+        const user = separator >= 0 ? credentials.slice(0, separator) : credentials;
+        const password = separator >= 0 ? credentials.slice(separator + 1) : '';
 
-        const [userApp, passApp] = (await FileController.readAuth(CONF)).split(':')
+        const { user: userApp, pass: passApp } = appConfig.getAuth();
 
         if (password !== passApp || user !== userApp) {
             res.writeHead(401, {

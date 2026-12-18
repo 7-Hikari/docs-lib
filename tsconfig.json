@@ -20,9 +20,12 @@
   },
   "include": [
       "app.ts",
+      "configurate.ts",
       "controller.ts",
+      "google-api.ts",
       "interfaces.ts",
-      "json-db.ts"
+      "json-db.ts",
+      "refreshToken.ts"
   ],
   "exclude": [
       "outputs",

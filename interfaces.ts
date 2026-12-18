@@ -13,6 +13,8 @@ import { JsonDb } from './json-db.js';
  * @property kategori - Segmentasi dokumen
  * @property createdAt - Timestamp pembuatan file
  * @property lastModified - Timestamp terakhir diubah
+ * @property isEncrypted - Apakah file dienkripsi
+ * @property drive {fileId, modifiedTime}
  */
 export interface DocumentMetadata {
     id: string;
@@ -22,6 +24,11 @@ export interface DocumentMetadata {
     kategori: string;
     createdAt: string;
     lastModified: string;
+    isEcnrypted: boolean;
+    drive?: {
+      fileid: string | null;
+      modifiedTime: string | null;
+    }
 }
 
 /**

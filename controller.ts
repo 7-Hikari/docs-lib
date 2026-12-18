@@ -485,15 +485,4 @@ export class FileController {
         }
         return false;
     }
-
-    static rewriteAuth(path:string, pass:string): void {
-        fs.writeFileSync(path, `administrator:${pass}`, 'utf-8');
-            process.exit(0);
-    }
-    static readAuth(path: string): Promise<string> {
-        if (!fs.existsSync(path)) {
-            fs.promises.writeFile(path, `administrator:admin`, 'utf-8');
-        }
-        return fs.promises.readFile(path, 'utf-8');
-    }
 }
