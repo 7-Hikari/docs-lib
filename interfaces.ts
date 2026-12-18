@@ -2,6 +2,13 @@ import { IncomingMessage, ServerResponse } from 'node:http';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { JsonDb } from './json-db.js';
+import type { DriveBackupService } from './drive-backup.js';
+
+
+export interface DriveSyncMetadata {
+    fileId: string | null;
+    modifiedTime: string | null;
+}
 
 /**
  * Representasi metadata untuk setiap dokumen HTML.
@@ -24,11 +31,8 @@ export interface DocumentMetadata {
     kategori: string;
     createdAt: string;
     lastModified: string;
-    isEcnrypted: boolean;
-    drive?: {
-      fileid: string | null;
-      modifiedTime: string | null;
-    }
+    isEncrypted: boolean;
+    drive?: DriveSyncMetadata;
 }
 
 /**
@@ -39,6 +43,7 @@ export interface SaveRequestBody {
     content: string;
     deskripsi?: string;
     kategori?: string;
+    enkripsi: boolean;
 }
 
 /**
@@ -50,6 +55,7 @@ export interface UpdateRequestBody {
     content: string;
     deskripsi?: string;
     kategori?: string;
+    enkripsi: boolean;
 }
 
 /**
@@ -61,11 +67,13 @@ export interface ControllerDependencies {
     outputDir: string;
     publicDir: string;
     db: JsonDb;
+    driveBackup?: DriveBackupService;
     sendFile: (res: ServerResponse, filePath: string, contentType: string, isSource:boolean) => void;
     sendJson: (res: ServerResponse, statusCode: number, data: object) => void;
     handleParseBody: (req: IncomingMessage, callback: (data: unknown) => void) => void; // Akan diubah namanya jadi handleParseBody
     generateTemplate: (title: string, contentBody: string) => string;
     getTime: () => string;
+    passphrase: string;
 }
 
 // --- Interfaces untuk Response Data ---

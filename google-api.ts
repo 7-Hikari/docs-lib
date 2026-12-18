@@ -24,6 +24,7 @@ export interface BackupFileResult {
     name: string;
     fileId: string;
     webViewLink?: string;
+    modifiedTime: string | null;
     operation: 'created' | 'updated';
 }
 
@@ -31,6 +32,7 @@ interface DriveFileSummary {
     id?: string | null;
     name?: string | null;
     webViewLink?: string | null;
+    modifiedTime?: string | null;
 }
 
 const MIME_TYPES: Record<string, string> = {
@@ -120,7 +122,7 @@ export class GoogleApi {
      * Backup satu file lokal. File dengan nama yang sama di folder tujuan
      * akan diperbarui; jika belum ada, file dibuat baru.
      */
-    async backupFile(filePath: string): Promise<BackupFileResult> {
+    async backupFile(filePath: string, existingFileId?: string): Promise<BackupFileResult> {
         const absolutePath = path.resolve(filePath);
         const stat = await fs.promises.stat(absolutePath);
         if (!stat.isFile()) {
@@ -138,7 +140,9 @@ export class GoogleApi {
         const name = path.basename(absolutePath);
         const mimeType = getMimeType(absolutePath);
         const folderId = this.getTargetFolderId();
-        const existingFile = await this.findExistingFile(client, name, mimeType, folderId);
+        const existingFile = existingFileId
+            ? { id: existingFileId, name }
+            : await this.findExistingFile(client, name, mimeType, folderId);
         const media = {
             mimeType,
             body: fs.createReadStream(absolutePath),
@@ -148,12 +152,14 @@ export class GoogleApi {
             const response = await client.files.update({
                 fileId: existingFile.id,
                 media,
+                fields: 'id,name,webViewLink,modifiedTime',
             });
             return {
                 localPath: absolutePath,
                 name: response.data.name ?? name,
                 fileId: response.data.id ?? existingFile.id,
                 ...(response.data.webViewLink ? { webViewLink: response.data.webViewLink } : {}),
+                modifiedTime: response.data.modifiedTime ?? null,
                 operation: 'updated',
             };
         }
@@ -164,6 +170,7 @@ export class GoogleApi {
                 ...(folderId ? { parents: [folderId] } : {}),
             },
             media,
+            fields: 'id,name,webViewLink,modifiedTime',
         });
         if (!response.data.id) {
             throw new Error(`Google Drive tidak mengembalikan ID untuk file "${name}".`);
@@ -174,6 +181,7 @@ export class GoogleApi {
             name: response.data.name ?? name,
             fileId: response.data.id,
             ...(response.data.webViewLink ? { webViewLink: response.data.webViewLink } : {}),
+            modifiedTime: response.data.modifiedTime ?? null,
             operation: 'created',
         };
     }
@@ -231,7 +239,7 @@ export class GoogleApi {
         const response = await client.files.list({
             q: query,
             spaces: 'drive',
-            fields: 'files(id,name,webViewLink)',
+            fields: 'files(id,name,webViewLink,modifiedTime)',
             pageSize: 10,
         });
         return response.data.files?.find((file) => file.name === name);

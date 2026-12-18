@@ -6,6 +6,8 @@ import * as path from 'node:path';
 import { FileController } from './controller.js';
 import { JsonDb } from './json-db.js';
 import { Configure, resolveBaseDir, resolveConfigPath } from './configurate.js';
+import { GoogleApi } from './google-api.js';
+import { DriveBackupService } from './drive-backup.js';
 import type { ControllerDependencies } from './interfaces.js';
 
 const isPkg = typeof (process as any).pkg !== 'undefined';
@@ -20,6 +22,7 @@ const appConfig = new Configure(CONF).load({
     PUBLIC_USER: 'administrator',
     PUBLIC_PASS: 'admin',
 });
+const passphrase = appConfig.getString('PASSPHRASE');
 
 interface ServerConfig {
     host: string;
@@ -105,6 +108,19 @@ if (!fs.existsSync(OUTPUT_DIR)) {
 }
 
 const db = new JsonDb(METADATA_DB_PATH);
+const googleApi = new GoogleApi(appConfig, {
+    outputDir: OUTPUT_DIR,
+    autoAuthorize: true,
+    onAuthorizationUrl: (url: string) => {
+        console.log(`Buka URL persetujuan Google:\n${url}`);
+    },
+});
+const driveBackup = new DriveBackupService({
+    googleApi,
+    db,
+    outputDir: OUTPUT_DIR,
+    metadataPath: METADATA_DB_PATH,
+});
 
 /**
  * Mengirim file ke frontend (client-side)
@@ -176,18 +192,19 @@ function getTime() :string {
     });
     return time;
 }
-
 const controllerDependencies : ControllerDependencies = {
     fs,
     path,
     outputDir: OUTPUT_DIR,
     publicDir: PUBLIC_DIR,
     db,
+    driveBackup,
     sendFile,
     sendJson,
     handleParseBody,
     generateTemplate,
-    getTime
+    getTime,
+    passphrase
 };
 
 const handlers = new FileController(controllerDependencies);
@@ -201,6 +218,27 @@ function getClientIp(req: http.IncomingMessage): string {
 }
 
 const server = http.createServer(async (req, res) => {
+
+    if (req.url == '/api/auth' && req.method == 'POST') {
+        const { user: _, pass: passApp } = appConfig.getAuth();
+        handleParseBody(req, async (data: unknown) => {
+          const payload =
+              typeof data === 'object' && data !== null
+                ? (data as { password?: unknown })
+                : {};
+
+              const isValid =
+                typeof payload.password === 'string' && payload.password === passApp;
+
+              res.writeHead(isValid ? 200 : 401, { 'Content-Type': 'application/json' });
+              res.end(
+                JSON.stringify(
+                  isValid ? { ok: true } : { ok: false, message: `Password salah ${typeof payload.password} dan ${payload}` }
+              )
+            );
+        });
+      return
+    }
 
     const clientIp = getClientIp(req);
     const isLocal = clientIp === '127.0.0.1';
@@ -242,7 +280,11 @@ const server = http.createServer(async (req, res) => {
     if (handlers.handleApiList(req, res)) {
         return;
     }
-    // 3. API: Simpan file baru (Create)
+    // 3. API: Backup manual ke Google Drive
+    if (await handlers.handleApiBackup(req, res)) {
+        return;
+    }
+    // 4. API: Simpan file baru (Create)
     if (await handlers.handleApiSave(req, res)) {
         return;
     }

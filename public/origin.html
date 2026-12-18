@@ -42,6 +42,33 @@
             font-size: 13px;
             color: #495057;
         }
+        .label-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 6px;
+        }
+        .label-row label {
+            margin-bottom: 0;
+        }
+        .toggle-inline {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 12px;
+            color: #495057;
+            white-space: nowrap;
+            user-select: none;
+        }
+        .toggle-inline input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+            accent-color: #198754;
+            cursor: pointer;
+        }
         input, textarea {
             width: 100%;
             padding: 10px;
@@ -116,7 +143,14 @@
             <label for="deskripsi">Deskripsi:</label>
             <input id="deskripsi" placeholder="Contoh: Manajemen penyimpanan kontainer Docker">
 
-            <label for="inputText">Konten Markdown:</label>
+            <div class="label-row">
+                <label for="inputText">Konten Markdown:</label>
+                <label class="toggle-inline" for="encryptToggle">
+                    <input type="checkbox" id="encryptToggle">
+                    <span>Enkripsi</span>
+                </label>
+            </div>
+
             <textarea id="inputText" placeholder="Paste teks Markdown dari AI..."></textarea>
 
             <button id="saveBtn">Simpan ke Arsip</button>
@@ -136,6 +170,7 @@
         const deskripsiInput = document.getElementById('deskripsi');
         const saveBtn = document.getElementById('saveBtn');
         const statusElem = document.getElementById('status');
+        const terenkripsi = document.getElementById('encryptToggle');
 
         const savedMetadata = localStorage.getItem('metadata');
         let metadata;
@@ -156,6 +191,7 @@
                     judulInput.value = metadata.title;
                     kategoriInput.value = metadata.kategori;
                     deskripsiInput.value = metadata.deskripsi;
+                    terenkripsi.checked = metadata.isEncrypted;
 
                     // Ekstraksi isi di dalam tag <div> utama file HTML
                     const match = rawHtmlContent.match(/<body>\s*<div>([\s\S]*?)<\/div>\s*<\/body>/i);
@@ -199,6 +235,7 @@
             const judulVal = judulInput.value;
             const kateg = kategoriInput.value;
             const desk = deskripsiInput.value;
+            const dienkripsi = terenkripsi.checked;
 
             if (!rawText.trim() || !judulVal.trim()) {
                 alert('Teks masih kosong!');
@@ -211,11 +248,11 @@
 
             try {
                 let endpoint = '/api/save';
-                let payload = { title: judulVal, content: parsedHtml, kategori: kateg, deskripsi: desk };
+                let payload = { title: judulVal, content: parsedHtml, kategori: kateg, deskripsi: desk, enkripsi:dienkripsi };
 
                 if (localStorage.getItem('isEditMode')) {
                     endpoint = '/api/update';
-                    payload = { id:localStorage.getItem('fileId') , title: judulVal, content: parsedHtml, kategori: kateg, deskripsi: desk };
+                    payload = { id:localStorage.getItem('fileId') , title: judulVal, content: parsedHtml, kategori: kateg, deskripsi: desk, enkripsi:dienkripsi };
                 }
 
                 localStorage.removeItem('fileId');

@@ -1,5 +1,6 @@
 import { IncomingMessage, ServerResponse } from "node:http";
-import {randomBytes} from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { encryptHtml, decryptHtml } from "./noteCrypt.js";
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -21,11 +22,13 @@ export class FileController {
    private outputDir: string;
    private publicDir: string;
    private db: ControllerDependencies['db'];
+   private driveBackup: ControllerDependencies['driveBackup'];
    private sendFile: ControllerDependencies['sendFile'];
    private sendJson: ControllerDependencies['sendJson'];
    private handleParseBody: ControllerDependencies['handleParseBody'];
    private generateTemplate: ControllerDependencies['generateTemplate'];
    private getTime: ControllerDependencies['getTime'];
+   private passphrase: string;
 
     constructor(dependencies : ControllerDependencies) {
         this.fs = dependencies.fs;
@@ -33,11 +36,13 @@ export class FileController {
         this.outputDir = dependencies.outputDir;
         this.publicDir = dependencies.publicDir;
         this.db = dependencies.db;
+        this.driveBackup = dependencies.driveBackup;
         this.sendFile = dependencies.sendFile;
         this.sendJson = dependencies.sendJson;
         this.handleParseBody = dependencies.handleParseBody;
         this.generateTemplate = dependencies.generateTemplate;
         this.getTime = dependencies.getTime;
+        this.passphrase = dependencies.passphrase;
 
         // Bind 'this' untuk semua metode handler
         this.handleStaticFiles = this.handleStaticFiles.bind(this);
@@ -46,6 +51,7 @@ export class FileController {
         this.handleApiRead = this.handleApiRead.bind(this);
         this.handleApiUpdate = this.handleApiUpdate.bind(this);
         this.handleApiDelete = this.handleApiDelete.bind(this);
+        this.handleApiBackup = this.handleApiBackup.bind(this);
         this.handleOutputFiles = this.handleOutputFiles.bind(this);
         this.handleExit = this.handleExit.bind(this);
     }
@@ -136,7 +142,7 @@ export class FileController {
     async handleApiSave(req:IncomingMessage, res:ServerResponse): Promise<boolean> {
         if (req.url === "/api/save" && req.method === "POST") {
             this.handleParseBody(req, async (data:unknown) => {
-                const { title, content, deskripsi, kategori } = data as SaveRequestBody;
+                const { title, content, deskripsi, kategori, enkripsi } = data as SaveRequestBody;
                 if (!content || !content.trim()) {
                     this.sendJson(res, 400, {
                         success: false,
@@ -172,8 +178,10 @@ export class FileController {
                     content,
                 );
 
+                const htmlFile = enkripsi ? encryptHtml(fullHtml, this.passphrase) : fullHtml;
+
                 try {
-                    await this.fs.promises.writeFile(filePath, fullHtml, 'utf-8');
+                    await this.fs.promises.writeFile(filePath, htmlFile, 'utf-8');
 
                     const now = this.db.getFormattedTime();
                     const newMetadata = {
@@ -183,7 +191,8 @@ export class FileController {
                         deskripsi: deskripsi || "",
                         kategori: finalKategori,
                         createdAt: now,
-                        lastModified: now
+                        lastModified: now,
+                        isEncrypted: enkripsi,
                     };
                     await this.db.add(newMetadata);
 
@@ -236,7 +245,9 @@ export class FileController {
                 }
 
                 const fileContent = await this.fs.promises.readFile(filePath, "utf-8");
-                this.sendJson(res, 200, { success: true, content: fileContent, metadata: metadata } as ReadApiResponse);
+                const htmlContent = metadata.isEncrypted ? decryptHtml(fileContent, this.passphrase) : fileContent;
+
+                this.sendJson(res, 200, { success: true, content: htmlContent, metadata: metadata } as ReadApiResponse);
             } catch (err) {
                 console.error(`${this.getTime()} Error reading file content for ID ${id}:`, err);
                 this.sendJson(res, 500, {
@@ -260,7 +271,7 @@ export class FileController {
      public async handleApiUpdate(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
          if (req.url === "/api/update" && req.method === "POST") {
              this.handleParseBody(req, async (data: unknown) => {
-                 const { id, title: newTitle, content, deskripsi: newDeskripsi, kategori: newKategori } = data as UpdateRequestBody;
+                 const { id, title: newTitle, content, deskripsi: newDeskripsi, kategori: newKategori, enkripsi } = data as UpdateRequestBody;
                  if (!id || !newTitle || !content) {
                      this.sendJson(res, 400, {
                          success: false,
@@ -307,19 +318,22 @@ export class FileController {
 
                  const fullHtml: string = this.generateTemplate(newTitle, content);
 
+                 const htmlFile = enkripsi ? encryptHtml(fullHtml, this.passphrase) : fullHtml;
+
                  try {
                      if (oldMetadata.fileName !== newFileName || oldMetadata.kategori !== finalNewKategori) {
                          await this.fs.promises.unlink(oldFilePath);
-                         await this.fs.promises.writeFile(newFilePath, fullHtml, 'utf-8');
+                         await this.fs.promises.writeFile(newFilePath, htmlFile, 'utf-8');
                      } else {
-                         await this.fs.promises.writeFile(newFilePath, fullHtml, 'utf-8');
+                         await this.fs.promises.writeFile(newFilePath, htmlFile, 'utf-8');
                      }
 
                      const updateData: Omit<Partial<DocumentMetadata>, 'id' | 'createdAt'> = {
                          fileName: newFileName,
                          title: newTitle,
                          deskripsi: newDeskripsi || "",
-                         kategori: finalNewKategori
+                         kategori: finalNewKategori,
+                         isEncrypted: enkripsi
                      };
                      const updateSuccessful: boolean = await this.db.update(id, updateData);
 
@@ -392,6 +406,38 @@ export class FileController {
     }
 
     /**
+     * Menangani permintaan POST /api/backup.
+     * Backup hanya dijalankan saat endpoint ini dipanggil.
+     */
+    async handleApiBackup(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+        if (req.url !== '/api/backup' || req.method !== 'POST') {
+            return false;
+        }
+
+        if (!this.driveBackup) {
+            this.sendJson(res, 503, {
+                success: false,
+                message: 'Layanan backup Google Drive belum dikonfigurasi.',
+            } as ApiResponse);
+            return true;
+        }
+
+        try {
+            const result = await this.driveBackup.run();
+            this.sendJson(res, result.success ? 200 : 207, result);
+            return true;
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            console.error(`${this.getTime()} Error during Google Drive backup:`, error);
+            this.sendJson(res, 500, {
+                success: false,
+                message: `Gagal menjalankan backup: ${message}`,
+            } as ApiResponse);
+            return true;
+        }
+    }
+
+    /**
      * Menangani permintaan untuk file output langsung di /outputs/.
      * Mencari file berdasarkan nama file dan kategori di URL.
      * @param {http.IncomingMessage} req
@@ -406,6 +452,14 @@ export class FileController {
 
             if (!metadata) {
                 this.sendJson(res, 404, { success: false, message: "File output tidak ditemukan di metadata" } as ApiResponse);
+                return true;
+            }
+
+            if (metadata.isEncrypted) {
+                this.sendJson(res, 403, {
+                  success: false,
+                  message: "file terenkripsi hanya bisa dibuka di preview."
+                } as ApiResponse);
                 return true;
             }
 
@@ -442,7 +496,8 @@ export class FileController {
                                 title: filename.replace(/\.html$/, '').replace(/_/g, ' '),
                                 deskripsi: "", kategori: 'uncategorized',
                                 createdAt: this.db.getFormattedTime(stats.birthtime),
-                                lastModified: this.db.getFormattedTime(stats.mtime)
+                                lastModified: this.db.getFormattedTime(stats.mtime),
+                                isEncrypted: false,
                             };
                             newFilesToRegister.push(newMetadata);
                             count++;

@@ -28,7 +28,7 @@ export class JsonDb {
                  const parsedData: DocumentMetadata[] = JSON.parse(rawData);
 
                  if (Array.isArray(parsedData) && parsedData.every(this.isDocumentMetadata)) {
-                     this.data = parsedData as DocumentMetadata[];
+                     this.data = parsedData.map((item) => this.normalizeMetadata(item));
                  } else {
                       console.warn(`[JsonDb] DB file ${this.dbFilePath} contained invalid or non-array data. Resetting to empty array.`);
                       this.data = [];
@@ -62,6 +62,39 @@ export class JsonDb {
          }
 
     /**
+     * Menormalisasi metadata lama agar field baru tetap tersedia tanpa
+     * kehilangan status sinkronisasi Drive.
+     */
+    private normalizeMetadata(metadata: DocumentMetadata): DocumentMetadata {
+        const legacyMetadata = metadata as DocumentMetadata & {
+            isEcnrypted?: boolean;
+            drive?: {
+                fileId?: string | null;
+                fileid?: string | null;
+                modifiedTime?: string | null;
+            };
+        };
+        const drive = legacyMetadata.drive;
+
+        return {
+            id: metadata.id,
+            fileName: metadata.fileName,
+            title: metadata.title,
+            deskripsi: metadata.deskripsi ?? null,
+            kategori: metadata.kategori,
+            createdAt: metadata.createdAt,
+            lastModified: metadata.lastModified,
+            isEncrypted: metadata.isEncrypted ?? legacyMetadata.isEcnrypted ?? false,
+            ...(drive ? {
+                drive: {
+                    fileId: drive.fileId ?? drive.fileid ?? null,
+                    modifiedTime: drive.modifiedTime ?? null,
+                },
+            } : {}),
+        };
+    }
+
+    /**
      * Menyimpan data saat ini ke file JSON secara asinkron.
      * @returns {Promise<void>}
      */
@@ -92,7 +125,7 @@ export class JsonDb {
      * @returns {DocumentMetadata[]} Salinan array objek metadata (untuk mencegah modifikasi langsung).
      */
     getAll() : DocumentMetadata[] {
-        return [...this.data];
+        return this.data.map((item) => this.normalizeMetadata(item));
     }
 
     /**
@@ -101,7 +134,8 @@ export class JsonDb {
      * @returns {DocumentMetadata}
      */
     findById(id: string) : DocumentMetadata | undefined {
-        return this.data.find((item: DocumentMetadata) => item.id === id);
+        const item = this.data.find((entry: DocumentMetadata) => entry.id === id);
+        return item ? this.normalizeMetadata(item) : undefined;
     }
 
     /**
@@ -111,6 +145,14 @@ export class JsonDb {
      */
     findByFileName(nama: string) : boolean {
         return this.data.some((item: DocumentMetadata) => item.fileName === nama);
+    }
+
+    /**
+     * Menemukan metadata berdasarkan nama file dan mengembalikan salinannya.
+     */
+    findMetadataByFileName(fileName: string): DocumentMetadata | undefined {
+        const item = this.data.find((entry: DocumentMetadata) => entry.fileName === fileName);
+        return item ? this.normalizeMetadata(item) : undefined;
     }
 
     /**
@@ -126,7 +168,7 @@ export class JsonDb {
         if (this.findById(newItem.id)) {
             throw new Error(`[JsonDb] Item with ID ${newItem.id} already exists.`);
         }
-        this.data.push(newItem);
+        this.data.push(this.normalizeMetadata(newItem));
         await this.save();
     }
 
@@ -140,19 +182,46 @@ export class JsonDb {
         const index = this.data.findIndex(item => item.id === id);
         if (index !== -1) {
             const existingMetadata = this.data[index]!;
+            const updatedDrive = updatedFields.drive ?? existingMetadata.drive;
             this.data[index] = {
-                id: existingMetadata.id,
-                fileName: updatedFields.fileName ?? existingMetadata.fileName, // Gunakan yang baru jika ada, kalau tidak pakai yang lama
+                ...existingMetadata,
+                fileName: updatedFields.fileName ?? existingMetadata.fileName,
                 title: updatedFields.title ?? existingMetadata.title,
-                deskripsi: updatedFields.deskripsi ?? existingMetadata.deskripsi, // Deskripsi bisa undefined
+                deskripsi: updatedFields.deskripsi ?? existingMetadata.deskripsi,
                 kategori: updatedFields.kategori ?? existingMetadata.kategori,
-                createdAt: existingMetadata.createdAt, // createdAt tidak berubah
-                lastModified: this.getFormattedTime(), // lastModified selalu diperbarui
+                lastModified: this.getFormattedTime(),
+                isEncrypted: updatedFields.isEncrypted ?? existingMetadata.isEncrypted,
+                ...(updatedDrive ? { drive: { ...updatedDrive } } : {}),
             };
             await this.save();
             return true;
         }
         return false;
+    }
+
+    /**
+     * Memperbarui metadata sinkronisasi Drive tanpa mengubah lastModified
+     * dokumen karena status backup bukan perubahan isi dokumen.
+     */
+    async updateDriveMetadata(
+        id: string,
+        drive: { fileId: string | null; modifiedTime: string | null },
+    ): Promise<boolean> {
+        const index = this.data.findIndex((item) => item.id === id);
+        if (index === -1) {
+            return false;
+        }
+
+        const existingMetadata = this.data[index]!;
+        this.data[index] = {
+            ...existingMetadata,
+            drive: {
+                fileId: drive.fileId,
+                modifiedTime: drive.modifiedTime,
+            },
+        };
+        await this.save();
+        return true;
     }
 
     /**
@@ -176,15 +245,6 @@ export class JsonDb {
      */
     getFormattedTime(date?: Date): string {
         const targetDate = date instanceof Date ? date : new Date();
-        return targetDate.toLocaleString('en-GB', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour12: false,
-            hourCycle: "h23",
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit'
-        });
+        return targetDate.toISOString();
     }
 }

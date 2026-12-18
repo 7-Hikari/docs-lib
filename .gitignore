@@ -4,3 +4,4 @@ node_modules
 dist
 docs-library
 config.conf
+metadata.json

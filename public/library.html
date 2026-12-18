@@ -18,6 +18,7 @@
             <input type="checkbox" id="viewAll" name="viewAll" value="true">
                 View All
             </label>
+            <button onclick="backupToDrives()" class="menu-item">&#x2601; Backup</button>
         </div>
         <ul id="fileList">
             <li>Memuat data...</li>
@@ -42,6 +43,14 @@
         </div>
     </div>
 
+    <dialog id="pwdModal">
+      <form method="dialog">
+        <input type="password" id="pwdInput" placeholder="masukkan password" required />
+        <button type="button" id="cancelPasswordBtn">Batal</button>
+        <button type="submit" value="submit" id="submitPasswordBtn">Submit</button>
+      </form>
+    </dialog>
+
     <script>
         const fileListElem = document.getElementById('fileList');
         const fileViewer = document.getElementById('fileViewer');
@@ -53,6 +62,51 @@
         let activeFile = '';
         let groupedFiles = {};
         let currentCategory = '';
+
+        function parseTimestamp(value) {
+            if (!value) return null;
+
+            const text = String(value).trim();
+            const legacyMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text);
+            if (legacyMatch) {
+                const month = Number(legacyMatch[1]);
+                const day = Number(legacyMatch[2]);
+                const year = Number(legacyMatch[3]);
+                const hour = Number(legacyMatch[4]);
+                const minute = Number(legacyMatch[5]);
+                const second = Number(legacyMatch[6] || 0);
+
+                if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+                const legacyDate = new Date(year, month - 1, day, hour, minute, second);
+                if (
+                    legacyDate.getFullYear() === year
+                    && legacyDate.getMonth() === month - 1
+                    && legacyDate.getDate() === day
+                ) {
+                    return legacyDate;
+                }
+                return null;
+            }
+
+            const parsedDate = new Date(text);
+            return Number.isNaN(parsedDate.getTime()) ? null : parsedDate;
+        }
+
+        function formatTimestamp(value) {
+            const date = parseTimestamp(value);
+            if (!date) return value || '-';
+
+            return new Intl.DateTimeFormat('id-ID', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            }).format(date);
+        }
 
         async function loadFiles() {
             try {
@@ -78,6 +132,14 @@
                 alert(data.message);
             } catch (e) {alert(e);}
             loadFiles()
+        }
+
+        async function backupToDrives() {
+            try {
+                const res = await fetch(`/api/backup`, { method: 'POST' });
+                const data = await res.json();
+                alert(data.message);
+            } catch (e) {alert(e);}
         }
 
         function groupByCategory(files) {
@@ -117,8 +179,8 @@
                 if (data.success) {
                     activeFile = fileId;
                     currentFileNameElem.textContent = data.metadata.title;
-                    currentCreatedElem.innerText = data.metadata.createdAt;
-                    currentModifiedElem.innerText = data.metadata.lastModified;
+                    currentCreatedElem.innerText = formatTimestamp(data.metadata.createdAt);
+                    currentModifiedElem.innerText = formatTimestamp(data.metadata.lastModified);
                     toolbar.style.display = 'flex';
                     document.querySelectorAll('.timestamp-file').forEach(e => {
                        e.style.display = 'block'
@@ -130,6 +192,38 @@
             } catch(e) {
                 alert('Terjadi kesalahan saat membaca.' + e);
             }
+        }
+
+        function unlockFile(fileId, action, title='') {
+            const modal = document.getElementById('pwdModal');
+            const input = document.getElementById('pwdInput');
+            input.value = '';
+            modal.showModal();
+
+            function passwordvalid() {
+              if(action == 'read')viewFile(fileId)
+              if(action == 'edit')editFile(fileId)
+              if(action == 'delete')deleteFile(fileId, title)
+            }
+
+            modal.addEventListener('close', async () => {
+              if (modal.returnValue === 'submit' && input.value) {
+                  try {
+                    const res = await fetch('/api/auth', {
+                      method: 'POST', headers: {'Content-Type': 'application/json'},
+                      body: JSON.stringify({password:input.value})
+                    });
+                    const data = await res.json();
+                    if (data.ok) {
+                      passwordvalid();
+                    } else {
+                      alert(data.message);
+                    }
+                  } catch (err) {
+                    alert('Terjadi kesalahan ' + err);
+                  }
+              }
+            }, { once: true });
         }
 
         function openFull() {
@@ -238,6 +332,15 @@
 
         function createFileListItem(file) {
             const li = document.createElement('li');
+            const buttons = `
+              <button class="btn-view"
+              onclick="${file.isEncrypted ? `unlockFile('${file.id}', 'read')` : `viewFile('${file.id}')`}">
+              ${file.isEncrypted ? '&#x1F512;' : '&#128065;'}
+              </button>
+              <button class="btn-edit" onclick="${file.isEncrypted ? `unlockFile('${file.id}', 'edit')` : `editFile('${file.id}')`}" style="background: #ffc107; color: #000;">&#9998;</button>
+              <button class="btn-del" onclick="${file.isEncrypted ? `unlockFile('${file.id}', 'delete', '${file.title}')` : `deleteFile('${file.id}', '${file.title}')`}">&#128465;</button>
+              `
+
             li.className = 'file-item';
             li.style.cssText = "display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-bottom: 1px solid #eee; overflow: hidden; background: #fff;"; // Sesuaikan padding/margin
             li.innerHTML = `
@@ -247,10 +350,8 @@
                   </span>
               </div>
               <div style="display: flex; gap: 6px; border-left: 1px dashed #dee2e6; padding-left: 12px; flex-shrink: 0;">
-                    <button class="btn-view" onclick="viewFile('${file.id}')">&#128065;</button>
-                    <button class="btn-edit" onclick="editFile('${file.id}')" style="background: #ffc107; color: #000;">&#9998;</button>
-                    <button class="btn-del" onclick="deleteFile('${file.id}', '${file.title}')">&#128465;</button>
-                </div>
+                 ${buttons}
+              </div>
             `;
             return li;
         }
