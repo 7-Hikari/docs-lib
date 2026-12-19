@@ -1,7 +1,7 @@
 {
   "name": "docs-library",
   "type": "commonjs",
-  "version": "2.1.2",
+  "version": "2.2",
   "main": "dist/app.js",
   "bin": "dist/app.js",
   "pkg": {
@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.4",
+    "@yao-pkg/pkg": "^6.14.2",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
@@ -22,9 +23,5 @@
     "start": "node dist/app.js",
     "pkg-win": "pkg . --targets node18-win-x64 --output docs-library.exe",
     "pkg-linux": "pkg . --targets node18-linux-x64 --output docs-library"
-  },
-  "dependencies": {
-    "@googleapis/drive": "^20.1.0",
-    "pkg": "^5.8.1"
   }
 }

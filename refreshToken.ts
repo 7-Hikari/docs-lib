@@ -1,4 +1,6 @@
 import * as http from 'node:http';
+
+import { requestJson } from './google-http.js';
 import { randomBytes } from 'node:crypto';
 
 import { Configure, resolveConfigPath } from './configurate.js';
@@ -61,15 +63,16 @@ function getDriveScope(config: Configure): string {
 }
 
 async function requestToken(body: URLSearchParams): Promise<GoogleTokenResponse> {
-    const response = await fetch(TOKEN_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body,
-    });
-    const result = await response.json() as GoogleTokenResponse;
+    const response = await requestJson<GoogleTokenResponse>(
+        'POST',
+        TOKEN_ENDPOINT,
+        { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body.toString(),
+    );
+    const result = response.data;
 
-    if (!response.ok || !result.access_token) {
-        const message = result.error_description || result.error || `Permintaan token gagal dengan HTTP ${response.status}.`;
+    if (!result.access_token) {
+        const message = result.error_description || result.error || `Permintaan token gagal dengan HTTP ${response.statusCode}.`;
         throw new GoogleOAuthError(message, result.error || 'token_exchange_failed');
     }
     return result;
